@@ -34,11 +34,13 @@
  * ──────────────────────────────────────────────────────────────────── */
 
 import type {
-  Block, CardMatch, CardMatchBlock, ChipsBlock, CtaKind, IdleCashCard, Insight, Interpretation,
+  Block, CardMatch, CardMatchBlock, ChipsBlock, CtaKind, Customer, IdleCashCard, Insight, Interpretation,
   Language, MoveListBlock, Offer, OfferDecision, RankingBlock, ResultObject, SavingsPlan,
   SavingsPlanBlock, StatBlock, TxnListBlock,
 } from '../types';
-import { CUSTOMER } from './customer';
+import { CUSTOMER, TODAY } from './customer';
+import { buildMetrics } from './metrics';
+import { collectInsights } from './insights';
 import { money, num, pct, ratePct } from './format';
 import { CATEGORY_LABELS, PERIOD_PHRASES, categoryLabel, t } from './strings';
 import { MONTH_NAMES, formatDay, monthKey, monthLabel } from './time';
@@ -403,6 +405,26 @@ function inheritedNote(i: Interpretation, res: ResultObject, lang: Language): Bl
   const scope = res.scope.merchant ?? localCategory(res, lang);
   if (!scope) return null;
   return text(t(lang, 'inherited_note', { scope }), 'muted');
+}
+
+/* ----------------------------- opening brief ----------------------------- */
+
+/**
+ * The two lines the chat opens with, before it asks the customer anything.
+ * Same numbers as the full briefing, read from metrics.ts — this only picks
+ * the template and formats.
+ */
+export function openingBrief(customer: Customer, lang: Language): { headline: string; detail?: string } {
+  const m = buildMetrics(customer);
+  const pace = m.paceMultiple !== undefined
+    ? t(lang, 'pace_multiple', { multiple: `${num(m.paceMultiple)}x` })
+    : t(lang, m.paceDirection === 'level' ? 'pace_level' : m.paceDirection === 'ahead' ? 'pace_ahead' : 'pace_behind',
+      { delta: pct(m.pacePct) });
+
+  return {
+    headline: t(lang, 'brief_strip', { amount: money(m.lastSevenDays, lang), pace }),
+    detail: collectInsights(monthKey(TODAY))[0]?.short,
+  };
 }
 
 /* ------------------------------ block budget ------------------------------ */

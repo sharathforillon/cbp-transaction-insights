@@ -1,6 +1,7 @@
-import { History } from 'lucide-react';
+import { ChevronRight, History } from 'lucide-react';
 import { LotusGradientMark } from '../shell/Brand';
-import { CUSTOMER } from '../engine/customer';
+import { CUSTOMER, makeCustomer } from '../engine/customer';
+import { openingBrief } from '../engine/narrator';
 import { useStore } from '../state/context';
 
 const STARTERS = [
@@ -11,6 +12,9 @@ const STARTERS = [
   'Why was July so expensive?',
   'Anything interesting this month?',
 ];
+
+/** Computed once at module load — the ledger is fixed, so this never changes. */
+const brief = openingBrief(makeCustomer(), 'en');
 
 export function EmptyState() {
   const { send, hasHistory } = useStore();
@@ -38,6 +42,24 @@ export function EmptyState() {
       >
         Hi {CUSTOMER.firstName}, how may I help you?
       </h2>
+
+      {/* Say something before asking something. Two lines of the customer's
+          own week, tapping through to the full briefing. */}
+      <button
+        type="button"
+        onClick={() => send('Morning briefing')}
+        className="mt-4 flex w-full items-center gap-3 rounded-xl border border-line bg-appbg px-3.5 py-3 text-start transition-colors hover:bg-white"
+      >
+        <span className="min-w-0 flex-1">
+          <span className="block text-[13px] leading-snug text-ink" style={{ fontWeight: 600 }}>
+            {brief.headline}
+          </span>
+          {brief.detail && (
+            <span className="mt-1 block text-[12px] leading-snug text-muted">{brief.detail}</span>
+          )}
+        </span>
+        <ChevronRight size={16} strokeWidth={2} className="shrink-0 text-muted rtl:rotate-180" />
+      </button>
 
       <p className="mt-7 text-[12px] uppercase tracking-[0.1em] text-muted" style={{ fontWeight: 700 }}>
         Try asking

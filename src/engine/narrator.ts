@@ -822,13 +822,20 @@ export function narrate(
         type: 'subscriptionList',
         findings: v.findings.map((f) => ({
           id: f.id,
-          title: f.title,
-          detail: f.detail,
+          title: f.kind === 'overlap'
+            ? t(lang, 'subs_overlap_title', { service: f.service ?? '' })
+            : t(lang, 'subs_rise_title', { merchant: f.items[0]?.merchant ?? '' }),
+          detail: f.kind === 'overlap'
+            ? t(lang, 'subs_overlap_detail', { merchants: f.items.map((x) => x.merchant).join(' and ') })
+            : t(lang, 'subs_rise_since', { delta: pct(f.increasePct ?? 0) }),
           value: money(f.monthlyAmount, lang),
+          wasValue: f.previousAmount !== undefined ? money(f.previousAmount, lang) : undefined,
           items: f.items.map((x) => ({
             id: x.merchantKey, merchantKey: x.merchantKey, title: x.merchant, value: money(x.amount, lang),
           })),
-          actions: [t(lang, 'subs_pause'), t(lang, 'subs_cancel')],
+          // Only what a bank can genuinely do. Cancelling Netflix is not one
+          // of those things, and offering it would be a lie with a button on it.
+          actions: [f.kind === 'priceRise' ? t(lang, 'subs_alert') : t(lang, 'subs_see_payments')],
         })),
         allRows: v.all.map((x) => ({
           id: x.merchantKey,
@@ -838,6 +845,7 @@ export function narrate(
           value: money(x.amount, lang),
         })),
         moreLabel: t(lang, 'show_all', { count: num(v.count) }),
+        note: t(lang, 'subs_note'),
       });
       break;
     }

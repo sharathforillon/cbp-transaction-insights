@@ -101,6 +101,19 @@ describe('design law 1: one answer, one idea', () => {
     expect(subs.moreLabel).toBeTruthy();
   });
 
+  it('never offers an action the bank cannot actually perform', () => {
+    const subs = respond('Analyse my subscriptions', INITIAL_SESSION, cust()).blocks
+      .find((b) => b.type === 'subscriptionList');
+    if (!subs || subs.type !== 'subscriptionList') throw new Error('no subscription list');
+    const actions = subs.findings.flatMap((f) => f.actions);
+    // a bank cannot cancel someone's Netflix, so it must not offer to
+    expect(actions).not.toContain('Cancel');
+    expect(actions).not.toContain('Pause');
+    expect(actions.every((a) => a === 'See the payments' || a === 'Tell me if it rises again')).toBe(true);
+    // and it says plainly where the limit is
+    expect(subs.note).toContain('with the provider');
+  });
+
   it('the score card shows exactly two drivers', () => {
     const card = respond('How am I doing?', INITIAL_SESSION, cust()).blocks
       .find((b) => b.type === 'scoreCard');

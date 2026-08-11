@@ -629,8 +629,7 @@ export function subscriptionsQuery(i: Interpretation, _c?: Customer, session?: S
     findings.push({
       id,
       kind: 'overlap',
-      title: `Two ${o.service} services`,
-      detail: `${o.items.map((x) => x.merchant).join(' and ')} both bill you every month.`,
+      service: o.service,
       monthlyAmount: o.monthlyCost,
       items: o.items.map((x) => ({ merchant: x.merchant, merchantKey: x.merchantKey, amount: x.amount })),
     });
@@ -643,9 +642,9 @@ export function subscriptionsQuery(i: Interpretation, _c?: Customer, session?: S
     else findings.push({
       id,
       kind: 'priceRise',
-      title: `${risen.merchant} costs more than it did`,
-      detail: `Up from ${risen.previousAmount} to ${risen.amount} a month.`,
       monthlyAmount: risen.amount,
+      previousAmount: risen.previousAmount,
+      increasePct: risen.increasePct,
       items: [{ merchant: risen.merchant, merchantKey: risen.merchantKey, amount: risen.amount }],
     });
   }

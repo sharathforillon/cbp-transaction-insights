@@ -449,12 +449,15 @@ export interface BillsView {
 export interface SubscriptionsView {
   monthlyTotal: number;
   count: number;
+  /** structured, never prose — narrator.ts turns these into sentences */
   findings: {
     id: string;
     kind: 'overlap' | 'priceRise';
-    title: string;
-    detail: string;
+    /** "music", for an overlap */
+    service?: string;
     monthlyAmount: number;
+    previousAmount?: number;
+    increasePct?: number;
     items: { merchant: string; merchantKey: string; amount: number }[];
   }[];
   all: { merchant: string; merchantKey: string; amount: number; day: number; note?: string }[];
@@ -746,9 +749,20 @@ export interface AlertListBlock {
 
 export interface SubscriptionListBlock {
   type: 'subscriptionList';
-  findings: { id: string; title: string; detail: string; value: string; items: Row[]; actions: string[] }[];
+  findings: {
+    id: string;
+    title: string;
+    detail: string;
+    value: string;
+    /** shown struck through beside the new price, when there is one */
+    wasValue?: string;
+    items: Row[];
+    actions: string[];
+  }[];
   allRows: Row[];
   moreLabel?: string;
+  /** what the bank can and cannot actually do about a subscription */
+  note?: string;
 }
 
 export interface ScoreCardBlock {

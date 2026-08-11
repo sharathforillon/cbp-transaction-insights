@@ -5,7 +5,7 @@ import {
   Plus, Repeat, Sparkles, Store, TrendingDown, TrendingUp, Clock, PieChart,
 } from 'lucide-react';
 import type {
-  AccountListBlock, AlertListBlock, BillListBlock, Block, BriefingCardBlock, CardMatchBlock,
+  AccountListBlock, AlertListBlock, Block, BriefingCardBlock, CardMatchBlock,
   ChartBlock, ChipsBlock, CtaKind, DeepLinkBlock, IdleCashCard, InsightListBlock, InsightKind,
   MerchantBlock, MoveListBlock, OfferBlock, PersonalityCardBlock, RankingBlock, Row,
   SavingsPlanBlock, ScoreCardBlock, StatBlock, SubscriptionListBlock, TextBlock, TxnListBlock,
@@ -920,20 +920,6 @@ function ListCard({ children }: { children: ReactNode }) {
   );
 }
 
-function ShowAll({ label }: { label: string }) {
-  return (
-    <li>
-      <button
-        type="button"
-        className="w-full px-3.5 py-2.5 text-start text-[13px] text-brand transition-colors hover:bg-appbg"
-        style={{ fontWeight: 700 }}
-      >
-        {label}
-      </button>
-    </li>
-  );
-}
-
 /* -------------------------------- briefing -------------------------------- */
 
 function BriefingCardView({ block }: { block: BriefingCardBlock }) {
@@ -952,17 +938,6 @@ function BriefingCardView({ block }: { block: BriefingCardBlock }) {
           )}
         </li>
       ))}
-    </ListCard>
-  );
-}
-
-/* --------------------------------- bills --------------------------------- */
-
-function BillListView({ block }: { block: BillListBlock }) {
-  return (
-    <ListCard>
-      {block.rows.map((r) => <li key={r.id}><ListRow row={r} /></li>)}
-      {block.moreLabel && <ShowAll label={block.moreLabel} />}
     </ListCard>
   );
 }
@@ -1306,7 +1281,6 @@ export function BlockView({
     case 'accountList': return <AccountListView block={block} />;
     case 'moveList': return <MoveListView block={block} animate={animate} />;
     case 'briefingCard': return <BriefingCardView block={block} />;
-    case 'billList': return <BillListView block={block} />;
     case 'alertList': return <AlertListView block={block} />;
     case 'subscriptionList': return <SubscriptionListView block={block} />;
     case 'scoreCard': return <ScoreCardView block={block} animate={animate} />;

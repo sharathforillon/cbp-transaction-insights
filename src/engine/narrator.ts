@@ -752,9 +752,9 @@ export function narrate(
         rows: [
           { label: t(lang, 'brief_row_spent'), value: money(b.spent, lang) },
           {
-            label: t(lang, 'brief_row_next'),
-            value: b.nextBill ? money(b.nextBill.amount, lang) : '—',
-            sub: b.nextBill ? `${b.nextBill.merchant} · ${formatDay(b.nextBill.due, lang)}` : undefined,
+            label: t(lang, 'brief_row_biggest'),
+            value: b.biggest ? money(b.biggest.amount, lang) : '—',
+            sub: b.biggest ? `${b.biggest.merchant} · ${formatDay(b.biggest.date, lang)}` : undefined,
           },
           {
             label: t(lang, 'brief_row_look'),
@@ -762,30 +762,6 @@ export function narrate(
             sub: b.worthALook ? b.worthALook.title : t(lang, 'brief_none'),
           },
         ],
-      });
-      break;
-    }
-
-    case 'upcomingBills': {
-      const v = res.bills!;
-      if (v.count === 0) {
-        push(text(t(lang, 'lead_bills_none', { days: num(v.windowDays) })));
-        break;
-      }
-      push(text(t(lang, 'lead_bills', {
-        amount: money(v.total, lang), count: num(v.count), days: num(v.windowDays),
-      })));
-      push({
-        type: 'billList',
-        rows: v.bills.slice(0, 3).map((x) => ({
-          id: x.merchantKey,
-          merchantKey: x.merchantKey,
-          title: x.merchant,
-          sub: formatDay(x.due, lang),
-          value: money(x.amount, lang),
-          muted: x.autoPay ? t(lang, 'bill_autopay') : undefined,
-        })),
-        moreLabel: v.bills.length > 3 ? t(lang, 'show_all', { count: num(v.count) }) : undefined,
       });
       break;
     }

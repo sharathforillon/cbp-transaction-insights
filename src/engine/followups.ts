@@ -46,25 +46,17 @@ function candidates(i: Interpretation, res: ResultObject, lang: Language): strin
     // The briefing is a doorway: every chip opens the thing it just mentioned.
     case 'briefing':
       push(t(lang, 'chip_alerts'));
-      push(t(lang, 'chip_bills'));
       push(t(lang, 'chip_subs'));
       push(t(lang, 'chip_where'));
       break;
 
-    case 'upcomingBills':
-      push(t(lang, 'chip_subs'));
-      push(t(lang, 'chip_alerts'));
-      push(t(lang, 'chip_where'));
-      break;
 
     case 'spendingAlerts':
       push(t(lang, 'chip_subs'));
-      push(t(lang, 'chip_bills'));
       push(t(lang, 'chip_interesting'));
       break;
 
     case 'subscriptions':
-      push(t(lang, 'chip_bills'));
       push(t(lang, 'chip_save'));
       push(t(lang, 'chip_alerts'));
       break;
@@ -82,6 +74,8 @@ function candidates(i: Interpretation, res: ResultObject, lang: Language): strin
       break;
 
     case 'categorySpend':
+      // Subscriptions are just Utilities spend, so that is where they surface.
+      push(cat === 'Utilities' ? t(lang, 'chip_subs') : null);
       push(t(lang, 'chip_show_txns'));
       push(t(lang, 'chip_merchants'));
       push(t(lang, 'fu_card_for', { category: catTitle }));

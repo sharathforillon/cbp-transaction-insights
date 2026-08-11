@@ -47,8 +47,6 @@ export interface Recurring {
   months: number;
   /** most recent charge */
   lastCharged: string;
-  /** the next date it is expected, derived from the cadence */
-  nextDue: string;
   /** the amount it used to charge, when that differs from `amount` */
   previousAmount?: number;
   increasePct?: number;
@@ -102,7 +100,6 @@ export function detectRecurring(asOf: string = TODAY): Recurring[] {
       day: days.value,
       months: months.size,
       lastCharged,
-      nextDue: nextDueAfter(asOf, days.value),
       previousAmount: rose ? r2(previous!.value) : undefined,
       increasePct: rose ? r2(((current.value - previous!.value) / previous!.value) * 100) : undefined,
       txnIds: sorted.map((t) => t.id),
@@ -114,24 +111,6 @@ export function detectRecurring(asOf: string = TODAY): Recurring[] {
 
 function daysBetween(from: string, to: string): number {
   return Math.round((Date.parse(to) - Date.parse(from)) / 86400000);
-}
-
-/** The next time a given day-of-month falls, strictly after `asOf`. */
-function nextDueAfter(asOf: string, day: number): string {
-  const mk = monthKey(asOf);
-  const thisMonth = `${mk}-${String(day).padStart(2, '0')}`;
-  if (thisMonth > asOf) return thisMonth;
-  return `${addMonths(mk, 1)}-${String(day).padStart(2, '0')}`;
-}
-
-/** Recurring charges falling due within the next `days` days. */
-export function dueWithin(days: number, asOf: string = TODAY): Recurring[] {
-  const limit = new Date(asOf + 'T00:00:00Z');
-  limit.setUTCDate(limit.getUTCDate() + days);
-  const until = limit.toISOString().slice(0, 10);
-  return detectRecurring(asOf)
-    .filter((r) => r.nextDue <= until)
-    .sort((a, b) => a.nextDue.localeCompare(b.nextDue));
 }
 
 /** Only the ones that are actually services the customer subscribes to. */

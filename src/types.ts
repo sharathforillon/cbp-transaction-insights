@@ -106,7 +106,6 @@ export type Intent =
   | 'anomaly'
   | 'balance'
   | 'briefing'
-  | 'upcomingBills'
   | 'spendingAlerts'
   | 'subscriptions'
   | 'healthScore'
@@ -229,7 +228,6 @@ export interface ResultObject {
   /** ids filtered because they were already surfaced this session */
   filteredAsSeen?: string[];
   briefing?: Briefing;
-  bills?: BillsView;
   subscriptionsView?: SubscriptionsView;
   health?: HealthView;
   personality?: PersonalityView;
@@ -435,15 +433,9 @@ export interface Briefing {
   pacePct: number;
   paceMultiple?: number;
   paceDirection: 'ahead' | 'behind' | 'level';
-  nextBill?: { merchant: string; merchantKey: string; amount: number; due: string };
+  /** the single largest charge in the window — a fact, not a forecast */
+  biggest?: { merchant: string; merchantKey: string; amount: number; date: string };
   worthALook?: Insight;
-}
-
-export interface BillsView {
-  windowDays: number;
-  total: number;
-  count: number;
-  bills: { merchant: string; merchantKey: string; amount: number; due: string; autoPay: boolean }[];
 }
 
 export interface SubscriptionsView {
@@ -735,12 +727,6 @@ export interface BriefingCardBlock {
   rows: { label: string; value: string; sub?: string }[];
 }
 
-export interface BillListBlock {
-  type: 'billList';
-  rows: Row[];
-  moreLabel?: string;
-}
-
 export interface AlertListBlock {
   type: 'alertList';
   rows: (Row & { actions: string[] })[];
@@ -803,7 +789,6 @@ export type Block =
   | MoveListBlock
   | AccountListBlock
   | BriefingCardBlock
-  | BillListBlock
   | AlertListBlock
   | SubscriptionListBlock
   | ScoreCardBlock

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Block } from '../../types';
 import { INITIAL_SESSION, respond } from '../index';
 import { makeCustomer } from '../customer';
-import { detectRecurring, dueWithin, overlappingServices } from '../recurrence';
+import { detectRecurring, overlappingServices } from '../recurrence';
 import { buildMetrics } from '../metrics';
 
 const cust = () => makeCustomer();
@@ -23,12 +23,6 @@ describe('one recurrence detector', () => {
     expect(keys).not.toContain('talabat');
   });
 
-  it('predicts the next due date from the cadence', () => {
-    const due = dueWithin(7);
-    expect(due.length).toBeGreaterThan(0);
-    expect(due.every((d) => d.nextDue > '2026-08-09')).toBe(true);
-    expect(due.map((d) => d.nextDue)).toEqual([...due.map((d) => d.nextDue)].sort());
-  });
 
   it('is the only place price creep is detected', () => {
     const netflix = detectRecurring().find((r) => r.merchantKey === 'netflix')!;
@@ -58,7 +52,6 @@ describe('one recurrence detector', () => {
 describe('design law 1: one answer, one idea', () => {
   it.each([
     'Morning briefing',
-    "What's due this week?",
     'Anything unusual?',
     'Analyse my subscriptions',
     'How am I doing?',
@@ -77,12 +70,6 @@ describe('design law 1: one answer, one idea', () => {
     expect(card && card.type === 'briefingCard' && card.rows).toHaveLength(3);
   });
 
-  it('lists longer than three collapse', () => {
-    const bills = respond("What's due this week?", INITIAL_SESSION, cust()).blocks
-      .find((b) => b.type === 'billList');
-    expect(bills && bills.type === 'billList' && bills.rows.length).toBeLessThanOrEqual(3);
-    expect(bills && bills.type === 'billList' && bills.moreLabel).toBeTruthy();
-  });
 
   it('alerts arrive collapsed, with their actions behind a tap', () => {
     const alerts = respond('Anything unusual?', INITIAL_SESSION, cust()).blocks
@@ -252,5 +239,36 @@ describe('recurrence is inferred, so it expires', () => {
     if (!subs || subs.type !== 'subscriptionList') throw new Error('no subscription list');
     expect(subs.note).toContain('repeat at the same amount');
     expect(subs.note).toContain('drops off');
+  });
+});
+
+describe('the briefing states facts, not forecasts', () => {
+  it('reports the biggest charge it has actually seen', () => {
+    const { trace } = respond('Morning briefing', INITIAL_SESSION, cust());
+    const b = trace.result.briefing!;
+    expect(b.biggest).toBeDefined();
+    // it must be a charge that has already landed, not one predicted ahead
+    expect(b.biggest!.date <= '2026-08-09').toBe(true);
+  });
+
+  it('makes no claim about what is due next', () => {
+    const { blocks } = respond('Morning briefing', INITIAL_SESSION, cust());
+    const flat = JSON.stringify(blocks);
+    expect(flat).not.toContain('Coming up');
+    expect(flat).not.toMatch(/due/i);
+  });
+
+  it('has no bills intent left to reach', () => {
+    for (const q of ["What's due this week?", 'upcoming bills', 'what do I owe']) {
+      expect(respond(q, INITIAL_SESSION, cust()).trace.intent).not.toBe('upcomingBills');
+    }
+  });
+});
+
+describe('subscriptions live inside spending', () => {
+  it('is offered from the bills category rather than standing alone', () => {
+    const { blocks } = respond('How much did I spend on bills this month?', INITIAL_SESSION, cust());
+    const chips = blocks.find((b) => b.type === 'chips');
+    expect(chips && chips.type === 'chips' && chips.chips).toContain('Analyse my subscriptions');
   });
 });

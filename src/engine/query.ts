@@ -16,7 +16,7 @@ import { collectInsights } from './insights';
 import { matchCards } from './cardmatch';
 import { buildSavingsPlan } from './savings';
 import { buildHealthScore, buildMetrics, buildPersonality } from './metrics';
-import { dueWithin, monthlySubscriptionCost, overlappingServices, subscriptions } from './recurrence';
+import { monthlySubscriptionCost, overlappingServices, subscriptions } from './recurrence';
 import { buildIdleCashPlan } from './idlecash';
 import {
   addMonths, baselineMonths, dayOfWeek, formatDay, monthKey, monthLabel,
@@ -569,7 +569,11 @@ export function briefing(i: Interpretation, customer: Customer = CUSTOMER, sessi
   const cadence = i.entities.cadence ?? 'day';
   const m = buildMetrics(customer);
 
-  const next = dueWithin(14)[0];
+  // The biggest single charge of the week is something we can actually see.
+  // A "next bill" would be a forecast dressed up as a fact: the bank sees card
+  // charges land, it does not hold the merchant's billing calendar.
+  const weekRows = rowsFor({ from: shiftDays(TODAY, -6), to: TODAY });
+  const biggest = [...weekRows].sort((a, b) => b.amount - a.amount)[0];
   const { kept } = unseen(collectInsights(monthKey(TODAY)), session, i.entities.namedFinding);
 
   res.briefing = {
@@ -580,36 +584,13 @@ export function briefing(i: Interpretation, customer: Customer = CUSTOMER, sessi
     pacePct: m.pacePct,
     paceMultiple: m.paceMultiple,
     paceDirection: m.paceDirection,
-    nextBill: next
-      ? { merchant: next.merchant, merchantKey: next.merchantKey, amount: next.amount, due: next.nextDue }
+    biggest: biggest
+      ? { merchant: biggest.merchant, merchantKey: biggest.merchantKey, amount: biggest.amount, date: biggest.date }
       : undefined,
     worthALook: kept[0],
   };
   res.insights = kept[0] ? [kept[0]] : [];
   res.total = res.briefing.spent;
-  return res;
-}
-
-/** What is about to leave the account, from the recurrence detector. */
-export function upcomingBills(i: Interpretation): ResultObject {
-  const res = baseResult(i);
-  const windowDays = 7;
-  const due = dueWithin(windowDays);
-  res.bills = {
-    windowDays,
-    total: r2(due.reduce((a, b) => a + b.amount, 0)),
-    count: due.length,
-    bills: due.map((b) => ({
-      merchant: b.merchant,
-      merchantKey: b.merchantKey,
-      amount: b.amount,
-      due: b.nextDue,
-      // Everything recurring here is billed to a card on file.
-      autoPay: true,
-    })),
-  };
-  res.total = res.bills.total;
-  res.count = res.bills.count;
   return res;
 }
 
@@ -738,7 +719,7 @@ export const QUERY_FNS = {
   listTransactions, cardAdvice, saveMoney, growSavings, greeting, complaint, outOfScope, clarify, unknown,
   // "Find duplicate charges", "Anything unusual?" and "Scan my transactions"
   // all land on spendingAlerts, which is the existing anomaly query.
-  briefing, upcomingBills, spendingAlerts: anomaly, subscriptions: subscriptionsQuery,
+  briefing, spendingAlerts: anomaly, subscriptions: subscriptionsQuery,
   healthScore, personality,
 } as const;
 

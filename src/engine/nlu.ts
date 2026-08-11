@@ -229,8 +229,6 @@ const SIGNALS: Signal[] = [
   // briefing — one intent, two cadences
   { intent: 'briefing', weight: 0.95, name: 'briefing', test: /morning briefing|daily briefing|my briefing|brief me|weekly recap|week in review|how was my week|how(?:'s| is| has) my (?:week|month) (?:been|going)|catch me up|إحاطة|ملخص أسبوعي|साप्ताहिक सारांश/ },
 
-  // upcoming bills
-  { intent: 'upcomingBills', weight: 0.95, name: 'bills_due', test: /what(?:'s| is) due|upcoming bills?|bills? (?:due|coming)|what do i owe|coming out|due this week|next payments?|الفواتير القادمة|कौन से बिल/ },
 
   // spending alerts — the same intent as "find duplicate charges" and "scan my transactions"
   { intent: 'spendingAlerts', weight: 0.95, name: 'alerts', test: /spending alerts?|anything (?:unusual|odd|wrong|suspicious)|find duplicate|duplicate charges?|charged twice|scan my transactions|check my transactions|anything i should worry|تنبيهات|कुछ असामान्य/ },

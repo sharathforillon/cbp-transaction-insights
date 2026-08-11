@@ -460,7 +460,7 @@ export interface SubscriptionsView {
     increasePct?: number;
     items: { merchant: string; merchantKey: string; amount: number }[];
   }[];
-  all: { merchant: string; merchantKey: string; amount: number; day: number; note?: string }[];
+  all: { merchant: string; merchantKey: string; amount: number; day: number; increasePct?: number; previousAmount?: number }[];
 }
 
 export interface HealthView {

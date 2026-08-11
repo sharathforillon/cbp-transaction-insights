@@ -27,6 +27,13 @@ export const RECURRENCE = {
   modalShare: 0.5,
   /** how far back to look */
   lookbackMonths: 12,
+  /**
+   * A subscription is only *live* if it has billed within roughly one cycle.
+   * Recurrence is inferred from payments, so a cancelled service would keep
+   * looking active for as long as we kept counting its history. It drops off
+   * after a missed cycle instead.
+   */
+  staleAfterDays: 45,
 } as const;
 
 export interface Recurring {
@@ -79,6 +86,10 @@ export function detectRecurring(asOf: string = TODAY): Recurring[] {
 
     const sorted = [...rows].sort((a, b) => a.date.localeCompare(b.date));
     const lastCharged = sorted[sorted.length - 1].date;
+
+    // Stopped billing? Then it is not a subscription any more, whatever the
+    // last twelve months say.
+    if (daysBetween(lastCharged, asOf) > RECURRENCE.staleAfterDays) continue;
     const earlier = amounts.slice(0, -6);
     const previous = earlier.length >= 3 ? modeOf(earlier) : null;
     const rose = previous && previous.value > 0 && previous.value !== current.value;
@@ -99,6 +110,10 @@ export function detectRecurring(asOf: string = TODAY): Recurring[] {
   }
 
   return out.sort((a, b) => b.amount - a.amount);
+}
+
+function daysBetween(from: string, to: string): number {
+  return Math.round((Date.parse(to) - Date.parse(from)) / 86400000);
 }
 
 /** The next time a given day-of-month falls, strictly after `asOf`. */

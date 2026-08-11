@@ -841,7 +841,13 @@ export function narrate(
           id: x.merchantKey,
           merchantKey: x.merchantKey,
           title: x.merchant,
-          sub: x.note,
+          // The rise is stated where the subscription lives, once.
+          sub: x.increasePct !== undefined
+            ? t(lang, 'subs_rise_row', {
+              delta: pct(x.increasePct),
+              previous: money(x.previousAmount ?? 0, lang),
+            })
+            : undefined,
           value: money(x.amount, lang),
         })),
         moreLabel: t(lang, 'show_all', { count: num(v.count) }),

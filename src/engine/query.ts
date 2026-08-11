@@ -635,19 +635,9 @@ export function subscriptionsQuery(i: Interpretation, _c?: Customer, session?: S
     });
   }
 
-  const risen = all.find((x) => x.increasePct !== undefined && x.increasePct >= 20);
-  if (risen) {
-    const id = `subs-rise-${risen.merchantKey}`;
-    if (seen.has(id) && !i.entities.namedFinding) filtered.push(id);
-    else findings.push({
-      id,
-      kind: 'priceRise',
-      monthlyAmount: risen.amount,
-      previousAmount: risen.previousAmount,
-      increasePct: risen.increasePct,
-      items: [{ merchant: risen.merchant, merchantKey: risen.merchantKey, amount: risen.amount }],
-    });
-  }
+  // A price rise is visible on the subscription's own row, so it is not
+  // promoted to a finding as well — that listed Netflix twice. Findings are
+  // for what the list cannot show you, and an overlap is exactly that.
 
   res.subscriptionsView = {
     monthlyTotal: monthlySubscriptionCost(),
@@ -658,7 +648,8 @@ export function subscriptionsQuery(i: Interpretation, _c?: Customer, session?: S
       merchantKey: x.merchantKey,
       amount: x.amount,
       day: x.day,
-      note: x.increasePct !== undefined ? `up ${Math.round(x.increasePct)}%` : undefined,
+      increasePct: x.increasePct,
+      previousAmount: x.previousAmount,
     })),
   };
   res.filteredAsSeen = filtered;

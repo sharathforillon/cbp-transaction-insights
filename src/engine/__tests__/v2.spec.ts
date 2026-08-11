@@ -101,6 +101,16 @@ describe('design law 1: one answer, one idea', () => {
     expect(subs.moreLabel).toBeTruthy();
   });
 
+  it('states a price rise once, on the subscription it belongs to', () => {
+    const subs = respond('Analyse my subscriptions', INITIAL_SESSION, cust()).blocks
+      .find((b) => b.type === 'subscriptionList');
+    if (!subs || subs.type !== 'subscriptionList') throw new Error('no subscription list');
+    // Netflix must not appear as a finding *and* a row
+    expect(subs.findings.some((f) => f.title.includes('Netflix'))).toBe(false);
+    const netflix = subs.allRows.find((r) => r.title === 'Netflix');
+    expect(netflix?.sub).toContain('41%');
+  });
+
   it('never offers an action the bank cannot actually perform', () => {
     const subs = respond('Analyse my subscriptions', INITIAL_SESSION, cust()).blocks
       .find((b) => b.type === 'subscriptionList');
@@ -221,5 +231,26 @@ describe('the new answers render in Arabic', () => {
     const health = respond('كيف حالي ماليًا؟', INITIAL_SESSION, cust());
     expect(health.trace.language).toBe('ar');
     expect(health.blocks.some((b) => b.type === 'scoreCard')).toBe(true);
+  });
+});
+
+describe('recurrence is inferred, so it expires', () => {
+  it('drops a charge that has stopped billing', () => {
+    const live = detectRecurring('2026-08-09').map((r) => r.merchantKey);
+    expect(live).toContain('netflix');
+
+    // Wind the clock on two months without touching the ledger: nothing has
+    // billed since, so nothing should still be called a subscription.
+    const later = detectRecurring('2026-10-25').map((r) => r.merchantKey);
+    expect(later).not.toContain('netflix');
+    expect(later).toHaveLength(0);
+  });
+
+  it('says what the detection is based on', () => {
+    const subs = respond('Analyse my subscriptions', INITIAL_SESSION, cust()).blocks
+      .find((b) => b.type === 'subscriptionList');
+    if (!subs || subs.type !== 'subscriptionList') throw new Error('no subscription list');
+    expect(subs.note).toContain('repeat at the same amount');
+    expect(subs.note).toContain('drops off');
   });
 });

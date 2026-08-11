@@ -18,7 +18,7 @@ export function EmptyState() {
   return (
     <div className="px-5 pb-4 pt-2">
       <div className="flex items-start justify-between">
-        <LotusGradientMark size={28} />
+        <LotusGradientMark size={40} />
         {/* There is nothing to look back on the first time the sheet opens. */}
         {hasHistory && (
           <button

@@ -1,9 +1,14 @@
 import type { Category } from '../types';
 
+/** What a subscription is *for* — two of the same kind is money wasted. */
+export type ServiceKind = 'music' | 'video' | 'fitness' | 'cloud' | 'retail' | 'transport';
+
 export interface MerchantMeta {
   key: string;
   name: string;
   category: Category;
+  /** set only on genuine recurring services */
+  service?: ServiceKind;
   /** relative likelihood of being picked inside its category */
   pick: number;
   /** relative typical ticket size inside its category */
@@ -51,8 +56,13 @@ export const MERCHANTS: MerchantMeta[] = [
   { key: 'du', name: 'du', category: 'Utilities', pick: 0.2, size: 1.2 },
   { key: 'etisalat', name: 'Etisalat', category: 'Utilities', pick: 0.2, size: 1.4 },
   // pick: 0 — subscriptions are written as fixed monthly rows, never sampled
-  { key: 'netflix', name: 'Netflix', category: 'Utilities', pick: 0, size: 0.35, chipBg: '#E50914', chipFg: '#FFFFFF', glyph: 'N' },
-  { key: 'spotify', name: 'Spotify', category: 'Utilities', pick: 0, size: 0.2, chipBg: '#1DB954', chipFg: '#FFFFFF', glyph: 'S' },
+  { key: 'netflix', name: 'Netflix', category: 'Utilities', service: 'video', pick: 0, size: 0.35, chipBg: '#E50914', chipFg: '#FFFFFF', glyph: 'N' },
+  { key: 'spotify', name: 'Spotify', category: 'Utilities', service: 'music', pick: 0, size: 0.2, chipBg: '#1DB954', chipFg: '#FFFFFF', glyph: 'S' },
+  { key: 'anghami', name: 'Anghami', category: 'Utilities', service: 'music', pick: 0, size: 0.2, chipBg: '#8A2BE2', chipFg: '#FFFFFF', glyph: 'a' },
+  { key: 'icloud', name: 'iCloud+', category: 'Utilities', service: 'cloud', pick: 0, size: 0.1, chipBg: '#3A3A3C', chipFg: '#FFFFFF', glyph: '☁' },
+  { key: 'prime', name: 'Amazon Prime', category: 'Utilities', service: 'retail', pick: 0, size: 0.15, chipBg: '#131A22', chipFg: '#00A8E1', glyph: 'p' },
+  { key: 'careemplus', name: 'Careem Plus', category: 'Utilities', service: 'transport', pick: 0, size: 0.4, chipBg: '#3FB68B', chipFg: '#FFFFFF', glyph: '+' },
+  { key: 'fitnessfirst', name: 'Fitness First', category: 'Utilities', service: 'fitness', pick: 0, size: 2.6, chipBg: '#C8102E', chipFg: '#FFFFFF', glyph: 'F' },
 
   // Cash / transfers
   { key: 'atm', name: 'ATM Cash Withdrawal', category: 'Cash withdrawal', pick: 1, size: 1 },

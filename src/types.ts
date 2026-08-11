@@ -105,6 +105,12 @@ export type Intent =
   | 'discover'
   | 'anomaly'
   | 'balance'
+  | 'briefing'
+  | 'upcomingBills'
+  | 'spendingAlerts'
+  | 'subscriptions'
+  | 'healthScore'
+  | 'personality'
   | 'cardAdvice'
   | 'saveMoney'
   | 'greeting'
@@ -142,6 +148,10 @@ export interface Entities {
   topic?: string;
   /** a specific card the customer named */
   cardId?: CardId;
+  /** the customer named a finding, so de-duplication is bypassed for it */
+  namedFinding?: InsightKind;
+  /** briefing cadence */
+  cadence?: 'day' | 'week';
 }
 
 export interface Interpretation {
@@ -216,6 +226,13 @@ export interface ResultObject {
   insights?: Insight[];
   balances?: { accounts: Account[]; totalAvailable: number; totalCurrent: number };
   cardMatch?: CardMatch;
+  /** ids filtered because they were already surfaced this session */
+  filteredAsSeen?: string[];
+  briefing?: Briefing;
+  bills?: BillsView;
+  subscriptionsView?: SubscriptionsView;
+  health?: HealthView;
+  personality?: PersonalityView;
   savingsPlan?: SavingsPlan;
   idleCash?: IdleCashPlan;
   /** instrument split for the queried scope — feeds the RECOVER rule */
@@ -406,6 +423,57 @@ export interface SavingsPlan {
   topMovesTotalAnnual: number;
   /** cards + deposits together — the number the customer actually cares about */
   totalOpportunityAnnual: number;
+}
+
+/* ------------------------- briefing, bills, subs, health ------------------------- */
+
+export interface Briefing {
+  cadence: 'day' | 'week';
+  periodLabel: string;
+  spent: number;
+  pacedBaseline: number;
+  pacePct: number;
+  paceMultiple?: number;
+  paceDirection: 'ahead' | 'behind' | 'level';
+  nextBill?: { merchant: string; merchantKey: string; amount: number; due: string };
+  worthALook?: Insight;
+}
+
+export interface BillsView {
+  windowDays: number;
+  total: number;
+  count: number;
+  bills: { merchant: string; merchantKey: string; amount: number; due: string; autoPay: boolean }[];
+}
+
+export interface SubscriptionsView {
+  monthlyTotal: number;
+  count: number;
+  findings: {
+    id: string;
+    kind: 'overlap' | 'priceRise';
+    title: string;
+    detail: string;
+    monthlyAmount: number;
+    items: { merchant: string; merchantKey: string; amount: number }[];
+  }[];
+  all: { merchant: string; merchantKey: string; amount: number; day: number; note?: string }[];
+}
+
+export interface HealthView {
+  score: number;
+  band: string;
+  headline: string;
+  best: { label: string; detail: string; score: number };
+  worst: { label: string; detail: string; score: number };
+}
+
+export interface PersonalityView {
+  archetype: string;
+  summary: string;
+  strongest: { label: string; score: number };
+  weakest: { label: string; score: number };
+  streak: string;
 }
 
 /* --------------------------------- insights --------------------------------- */
@@ -647,6 +715,59 @@ export interface SavingsPlanBlock {
   footnote: string;
 }
 
+/** Shared shape for every list row: mark left, two lines, value right. */
+export interface Row {
+  id: string;
+  merchantKey?: string;
+  icon?: string;
+  title: string;
+  sub?: string;
+  value?: string;
+  muted?: string;
+}
+
+export interface BriefingCardBlock {
+  type: 'briefingCard';
+  /** exactly three, never more */
+  rows: { label: string; value: string; sub?: string }[];
+}
+
+export interface BillListBlock {
+  type: 'billList';
+  rows: Row[];
+  moreLabel?: string;
+}
+
+export interface AlertListBlock {
+  type: 'alertList';
+  rows: (Row & { actions: string[] })[];
+  emptyLabel?: string;
+}
+
+export interface SubscriptionListBlock {
+  type: 'subscriptionList';
+  findings: { id: string; title: string; detail: string; value: string; items: Row[]; actions: string[] }[];
+  allRows: Row[];
+  moreLabel?: string;
+}
+
+export interface ScoreCardBlock {
+  type: 'scoreCard';
+  score: number;
+  scoreLabel: string;
+  headline: string;
+  best: { label: string; detail: string };
+  worst: { label: string; detail: string };
+}
+
+export interface PersonalityCardBlock {
+  type: 'personalityCard';
+  archetype: string;
+  summary: string;
+  bars: { label: string; score: number }[];
+  streak: string;
+}
+
 export interface InsightListBlock {
   type: 'insightList';
   items: { id: string; title: string; body: string; icon: InsightKind }[];
@@ -667,9 +788,24 @@ export type Block =
   | IdleCashBlock
   | MoveListBlock
   | AccountListBlock
+  | BriefingCardBlock
+  | BillListBlock
+  | AlertListBlock
+  | SubscriptionListBlock
+  | ScoreCardBlock
+  | PersonalityCardBlock
   | InsightListBlock;
 
 /* ----------------------------------- trace ----------------------------------- */
+
+export type RoadmapPhase = 'PHASE 2' | 'PHASE 3';
+
+/** Intents that sit beyond the MVP, labelled so the demo stays honest. */
+export const ROADMAP_PHASE: Partial<Record<Intent, RoadmapPhase>> = {
+  healthScore: 'PHASE 3',
+  personality: 'PHASE 2',
+  subscriptions: 'PHASE 2',
+};
 
 export interface Trace {
   id: string;
@@ -702,4 +838,9 @@ export interface SessionState {
   askedQuestions: string[];
   /** chips offered in the last couple of turns, so consecutive turns differ */
   recentChips: string[];
+  /**
+   * Insight, alert and offer ids already shown this session. The same finding
+   * is never surfaced twice unless the customer asks for it by name.
+   */
+  surfaced: string[];
 }

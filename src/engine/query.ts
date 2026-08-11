@@ -7,7 +7,7 @@
  * ------------------------------------------------------------------ */
 
 import type {
-  Category, Comparison, Customer, Driver, Entities, Interpretation, RankRow,
+  Category, Comparison, Customer, Driver, Entities, Insight, Interpretation, RankRow, SessionState,
   ResultObject, SeriesPoint, Transaction,
 } from '../types';
 import { CARD_LAST4, CUSTOMER, TODAY } from './customer';
@@ -15,6 +15,8 @@ import { INCOME, SPEND } from './ledger';
 import { collectInsights } from './insights';
 import { matchCards } from './cardmatch';
 import { buildSavingsPlan } from './savings';
+import { buildHealthScore, buildMetrics, buildPersonality } from './metrics';
+import { dueWithin, monthlySubscriptionCost, overlappingServices, subscriptions } from './recurrence';
 import { buildIdleCashPlan } from './idlecash';
 import {
   addMonths, baselineMonths, dayOfWeek, formatDay, monthKey, monthLabel,
@@ -451,7 +453,7 @@ export function decomposition(i: Interpretation): ResultObject {
   return res;
 }
 
-export function anomaly(i: Interpretation): ResultObject {
+export function anomaly(i: Interpretation, _c?: Customer, session?: SessionState): ResultObject {
   const e = i.entities;
   const p = e.period!;
   const res = baseResult(i);
@@ -459,13 +461,34 @@ export function anomaly(i: Interpretation): ResultObject {
   res.total = sum(rows);
   res.count = rows.length;
   res.average = rows.length ? r2(res.total / rows.length) : 0;
-  res.insights = collectInsights(monthKey(p.from)).filter((x) => x.kind === 'duplicate' || x.kind === 'anomaly' || x.kind === 'priceCreep');
+  const alerts = collectInsights(monthKey(p.from)).filter((x) => x.kind === 'duplicate' || x.kind === 'anomaly' || x.kind === 'priceCreep');
+  const { kept, filtered } = unseen(alerts, session, i.entities.namedFinding);
+  res.insights = kept;
+  res.filteredAsSeen = filtered;
   res.rows = res.insights.flatMap((x) => x.txnIds).map((id) => SPEND.find((t) => t.id === id)!).filter(Boolean).slice(0, ROW_CAP);
   res.rowsTotal = res.rows.length;
   return res;
 }
 
-export function discover(i: Interpretation): ResultObject {
+/**
+ * Findings already shown this session are filtered out. Asking for one by
+ * name bypasses the filter — "find duplicate charges" should always show the
+ * duplicate, even if the briefing mentioned it first.
+ */
+function unseen(list: Insight[], session: SessionState | undefined, named?: string): {
+  kept: Insight[]; filtered: string[];
+} {
+  const seen = new Set(session?.surfaced ?? []);
+  const filtered: string[] = [];
+  const kept = list.filter((x) => {
+    if (named && x.kind === named) return true;
+    if (seen.has(x.id)) { filtered.push(x.id); return false; }
+    return true;
+  });
+  return { kept, filtered };
+}
+
+export function discover(i: Interpretation, _c?: Customer, session?: SessionState): ResultObject {
   const e = i.entities;
   const p = e.period!;
   const res = baseResult(i);
@@ -473,7 +496,10 @@ export function discover(i: Interpretation): ResultObject {
   res.total = sum(rows);
   res.count = rows.length;
   res.average = rows.length ? r2(res.total / rows.length) : 0;
-  res.insights = collectInsights(monthKey(p.from)).slice(0, 3);
+  const all = collectInsights(monthKey(p.from));
+  const { kept, filtered } = unseen(all, session, i.entities.namedFinding);
+  res.insights = kept.slice(0, 3);
+  res.filteredAsSeen = filtered;
   return res;
 }
 
@@ -535,6 +561,143 @@ export function growSavings(i: Interpretation, customer: Customer = CUSTOMER): R
   return res;
 }
 
+/* ------------------------- briefing, bills, subs, health ------------------------- */
+
+/** A short read on where the customer stands, plus the one thing worth a look. */
+export function briefing(i: Interpretation, customer: Customer = CUSTOMER, session?: SessionState): ResultObject {
+  const res = baseResult(i);
+  const cadence = i.entities.cadence ?? 'day';
+  const m = buildMetrics(customer);
+
+  const next = dueWithin(14)[0];
+  const { kept } = unseen(collectInsights(monthKey(TODAY)), session, i.entities.namedFinding);
+
+  res.briefing = {
+    cadence,
+    periodLabel: 'the week',
+    spent: m.lastSevenDays,
+    pacedBaseline: m.pacedBaseline,
+    pacePct: m.pacePct,
+    paceMultiple: m.paceMultiple,
+    paceDirection: m.paceDirection,
+    nextBill: next
+      ? { merchant: next.merchant, merchantKey: next.merchantKey, amount: next.amount, due: next.nextDue }
+      : undefined,
+    worthALook: kept[0],
+  };
+  res.insights = kept[0] ? [kept[0]] : [];
+  res.total = res.briefing.spent;
+  return res;
+}
+
+/** What is about to leave the account, from the recurrence detector. */
+export function upcomingBills(i: Interpretation): ResultObject {
+  const res = baseResult(i);
+  const windowDays = 7;
+  const due = dueWithin(windowDays);
+  res.bills = {
+    windowDays,
+    total: r2(due.reduce((a, b) => a + b.amount, 0)),
+    count: due.length,
+    bills: due.map((b) => ({
+      merchant: b.merchant,
+      merchantKey: b.merchantKey,
+      amount: b.amount,
+      due: b.nextDue,
+      // Everything recurring here is billed to a card on file.
+      autoPay: true,
+    })),
+  };
+  res.total = res.bills.total;
+  res.count = res.bills.count;
+  return res;
+}
+
+/** Findings first: what to do about the subscriptions, not an inventory. */
+export function subscriptionsQuery(i: Interpretation, _c?: Customer, session?: SessionState): ResultObject {
+  const res = baseResult(i);
+  const all = subscriptions();
+  const overlaps = overlappingServices();
+  const seen = new Set(session?.surfaced ?? []);
+  const filtered: string[] = [];
+
+  const findings: NonNullable<ResultObject['subscriptionsView']>['findings'] = [];
+
+  for (const o of overlaps) {
+    const id = `subs-overlap-${o.service}`;
+    if (seen.has(id) && !i.entities.namedFinding) { filtered.push(id); continue; }
+    findings.push({
+      id,
+      kind: 'overlap',
+      title: `Two ${o.service} services`,
+      detail: `${o.items.map((x) => x.merchant).join(' and ')} both bill you every month.`,
+      monthlyAmount: o.monthlyCost,
+      items: o.items.map((x) => ({ merchant: x.merchant, merchantKey: x.merchantKey, amount: x.amount })),
+    });
+  }
+
+  const risen = all.find((x) => x.increasePct !== undefined && x.increasePct >= 20);
+  if (risen) {
+    const id = `subs-rise-${risen.merchantKey}`;
+    if (seen.has(id) && !i.entities.namedFinding) filtered.push(id);
+    else findings.push({
+      id,
+      kind: 'priceRise',
+      title: `${risen.merchant} costs more than it did`,
+      detail: `Up from ${risen.previousAmount} to ${risen.amount} a month.`,
+      monthlyAmount: risen.amount,
+      items: [{ merchant: risen.merchant, merchantKey: risen.merchantKey, amount: risen.amount }],
+    });
+  }
+
+  res.subscriptionsView = {
+    monthlyTotal: monthlySubscriptionCost(),
+    count: all.length,
+    findings,
+    all: all.map((x) => ({
+      merchant: x.merchant,
+      merchantKey: x.merchantKey,
+      amount: x.amount,
+      day: x.day,
+      note: x.increasePct !== undefined ? `up ${Math.round(x.increasePct)}%` : undefined,
+    })),
+  };
+  res.filteredAsSeen = filtered;
+  res.total = res.subscriptionsView.monthlyTotal;
+  res.count = res.subscriptionsView.count;
+  return res;
+}
+
+export function healthScore(i: Interpretation, customer: Customer = CUSTOMER): ResultObject {
+  const res = baseResult(i);
+  const plan = buildSavingsPlan(customer);
+  const potential = plan.currentEarnAnnual + plan.netUpliftAnnual;
+  const capturedPct = potential > 0 ? r2((plan.currentEarnAnnual / potential) * 100) : 0;
+  const h = buildHealthScore(customer, capturedPct);
+  res.health = {
+    score: h.score,
+    band: h.band,
+    headline: h.band === 'strong' ? 'You are in good shape' : h.band === 'steady' ? 'Steady, with room to improve' : 'A few things are working against you',
+    best: { label: h.best.label, detail: h.best.detail, score: h.best.score },
+    worst: { label: h.worst.label, detail: h.worst.detail, score: h.worst.score },
+  };
+  res.total = h.score;
+  return res;
+}
+
+export function personality(i: Interpretation, customer: Customer = CUSTOMER): ResultObject {
+  const res = baseResult(i);
+  const p = buildPersonality(customer);
+  res.personality = {
+    archetype: p.archetype,
+    summary: p.summary,
+    strongest: { label: p.strongest.label, score: p.strongest.score },
+    weakest: { label: p.weakest.label, score: p.weakest.score },
+    streak: p.streak,
+  };
+  return res;
+}
+
 export function greeting(i: Interpretation): ResultObject {
   return baseResult(i);
 }
@@ -583,11 +746,19 @@ export const QUERY_FNS = {
   categorySpend, merchantSpend, timeWindowSpend, amountFilter, topRanking,
   periodComparison, frequency, decomposition, discover, anomaly, balance,
   listTransactions, cardAdvice, saveMoney, growSavings, greeting, complaint, outOfScope, clarify, unknown,
+  // "Find duplicate charges", "Anything unusual?" and "Scan my transactions"
+  // all land on spendingAlerts, which is the existing anomaly query.
+  briefing, upcomingBills, spendingAlerts: anomaly, subscriptions: subscriptionsQuery,
+  healthScore, personality,
 } as const;
 
-export function runQuery(i: Interpretation, customer: Customer = CUSTOMER): { result: ResultObject; fnName: string } {
+export function runQuery(
+  i: Interpretation,
+  customer: Customer = CUSTOMER,
+  session?: SessionState,
+): { result: ResultObject; fnName: string } {
   const fn = QUERY_FNS[i.intent as keyof typeof QUERY_FNS] ?? unknown;
-  return { result: fn(i, customer), fnName: fn === unknown && !(i.intent in QUERY_FNS) ? 'unknown' : i.intent };
+  return { result: fn(i, customer, session), fnName: fn === unknown && !(i.intent in QUERY_FNS) ? 'unknown' : i.intent };
 }
 
 export { sum, r2, dayOfWeek };

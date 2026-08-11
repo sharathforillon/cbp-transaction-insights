@@ -11,7 +11,9 @@
 import type { Category, Insight, InsightKind, Transaction } from '../types';
 import { SPEND, INCOME } from './ledger';
 import { money, num, pct } from './format';
-import { addMonths, baselineMonths, formatDay, monthLabel, shortMonthLabel } from './time';
+import { addMonths, baselineMonths, formatDay, lastDayOf, monthKey, monthLabel, shortMonthLabel } from './time';
+import { TODAY } from './customer';
+import { detectRecurring } from './recurrence';
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 const sum = (rows: Transaction[]) => r2(rows.reduce((a, b) => a + b.amount, 0));
@@ -139,12 +141,17 @@ function loyalty(mk: string): Insight | null {
 }
 
 function anomalyRule(mk: string): Insight | null {
+  // A charge that recurs at the same amount every month is the opposite of
+  // unusual, however large it is. The gym fee is not an anomaly.
+  const recurring = new Set(detectRecurring().map((r) => r.merchantKey));
+
   let best: { txn: Transaction; ratio: number } | null = null;
   for (const c of CATEGORIES_FOR_RULES) {
     const rows = inMonth(mk, c);
     if (rows.length < 4) continue;
     const avg = sum(rows) / rows.length;
     for (const t of rows) {
+      if (recurring.has(t.merchantKey)) continue;
       const ratio = t.amount / avg;
       if (ratio >= THRESHOLDS.anomalyMultiple && (!best || ratio > best.ratio)) best = { txn: t, ratio };
     }
@@ -195,36 +202,29 @@ function duplicates(mk: string): Insight | null {
   return null;
 }
 
+/**
+ * Price creep. The "is this recurring?" question is answered by
+ * recurrence.ts — this rule only decides whether the increase is worth
+ * mentioning and how to say it.
+ */
 function priceCreep(mk: string): Insight | null {
-  const recent = inMonth(mk);
-  for (const t of recent) {
-    const history = SPEND.filter(
-      (x) => x.merchantKey === t.merchantKey && x.date < `${mk}-01` && x.date >= `${addMonths(mk, -12)}-01`,
-    );
-    if (history.length < 6) continue;
-    const counts = new Map<number, number>();
-    for (const h of history) counts.set(h.amount, (counts.get(h.amount) ?? 0) + 1);
-    const [modal, modalCount] = [...counts.entries()].sort((a, b) => b[1] - a[1])[0];
-    // Only a genuinely recurring charge qualifies: the old price has to be the
-    // price most of the time. A café that happens to be visited often does not.
-    if (modal <= 0 || modalCount / history.length < THRESHOLDS.recurringModalShare) continue;
-    const deltaPct = r2(((t.amount - modal) / modal) * 100);
-    if (deltaPct < THRESHOLDS.priceCreepPct) continue;
-    const firstAtNew = SPEND.filter((x) => x.merchantKey === t.merchantKey && x.amount === t.amount)
-      .sort((a, b) => a.date.localeCompare(b.date))[0];
-    return {
-      id: `${mk}-pricecreep-${t.merchantKey}`,
-      kind: 'priceCreep',
-      title: `${t.merchant} costs ${pct(deltaPct)} more than it used to`,
-      body: `Your ${t.merchant} subscription moved from ${money(modal)} to ${money(t.amount)} in ${monthLabel(firstAtNew.date.slice(0, 7))}. It has been at the higher price ever since.`,
-      score: r2(82 + Math.min(8, deltaPct / 10)),
-      amount: t.amount,
-      period: mk,
-      txnIds: [t.id],
-      followUps: ['Show my subscriptions', 'Show my bills this month'],
-    };
-  }
-  return null;
+  const asOf = mk === monthKey(TODAY) ? TODAY : `${mk}-${String(lastDayOf(mk)).padStart(2, '0')}`;
+  const risen = detectRecurring(asOf)
+    .filter((r) => r.increasePct !== undefined && r.increasePct >= THRESHOLDS.priceCreepPct)
+    .sort((a, b) => (b.increasePct ?? 0) - (a.increasePct ?? 0))[0];
+  if (!risen) return null;
+
+  return {
+    id: `${mk}-pricecreep-${risen.merchantKey}`,
+    kind: 'priceCreep',
+    title: `${risen.merchant} costs ${pct(risen.increasePct!)} more than it used to`,
+    body: `Your ${risen.merchant} subscription moved from ${money(risen.previousAmount!)} to ${money(risen.amount)} a month. It has been at the higher price ever since.`,
+    score: r2(82 + Math.min(8, risen.increasePct! / 10)),
+    amount: risen.amount,
+    period: mk,
+    txnIds: risen.txnIds,
+    followUps: ['Analyse my subscriptions', 'Show my bills this month'],
+  };
 }
 
 function categorySpike(mk: string): Insight | null {

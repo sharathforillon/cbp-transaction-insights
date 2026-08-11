@@ -39,7 +39,7 @@ const DEFAULT_COUNTS: Record<string, number> = {
   Dining: 19,
   Transport: 20,
   Shopping: 13,
-  Utilities: 8,
+  Utilities: 12,
   'Cash withdrawal': 2,
   'Local transfers': 3,
   'International transfer': 2,
@@ -84,7 +84,7 @@ export const BUDGET: Record<string, MonthBudget> = {
   '2026-06': m(2160, 2390, 3660, 2468, 1910, 1500, 4200, 5400),
   '2026-07': m(2120, 2630, 4180, 5248, 1960, 2000, 5400, 7497, { Shopping: 22 }),
   '2026-08': m(1850, 3200, 5150, 2980, 1420, 1500, 3200, 4112, {
-    Groceries: 9, Dining: 24, Transport: 26, Shopping: 11, Utilities: 7,
+    Groceries: 9, Dining: 24, Transport: 26, Shopping: 11, Utilities: 8,
     'Cash withdrawal': 2, 'Local transfers': 3, 'International transfer': 2,
   }),
 };
@@ -121,10 +121,27 @@ const INJECTED: Injected[] = [
   { month: '2026-08', category: 'Dining', merchantKey: 'shakeshack', date: '2026-08-04', amount: 168.0, instrument: 'debit' },
 ];
 
-/** Netflix creeps from AED 39 to AED 55 in May 2026. Billed on the Cashback Card. */
+/**
+ * Subscriptions: fixed amount, same day every month. They are written rather
+ * than sampled so recurrence is a fact of the data, not an inference — and so
+ * the two music services genuinely overlap.
+ *
+ * Netflix creeps from AED 39 to AED 55 in May 2026.
+ */
 const NETFLIX_PRICE: Record<string, number> = {};
 for (const k of MONTH_KEYS) NETFLIX_PRICE[k] = k >= '2026-05' ? 55 : 39;
-const SPOTIFY_PRICE = 21.99;
+
+interface Subscription { key: string; amount: number; day: number }
+
+const SUBSCRIPTIONS: Subscription[] = [
+  { key: 'netflix', amount: 0, day: 3 },        // amount comes from NETFLIX_PRICE
+  { key: 'spotify', amount: 21.99, day: 6 },
+  { key: 'fitnessfirst', amount: 299, day: 10 },
+  { key: 'prime', amount: 16, day: 11 },
+  { key: 'anghami', amount: 19.99, day: 12 },
+  { key: 'icloud', amount: 11.99, day: 14 },
+  { key: 'careemplus', amount: 49, day: 15 },
+];
 
 /* ------------------------- merchant slot templates ------------------------- */
 
@@ -260,8 +277,18 @@ function build(): Transaction[] {
       // Fixed-price subscriptions come out of the Utilities bucket first.
       const fixed: { key: string; amount: number; day: number; instrument: Instrument; last4: string }[] = [];
       if (cat === 'Utilities') {
-        fixed.push({ key: 'netflix', amount: NETFLIX_PRICE[monthKey], day: 3, instrument: 'credit', last4: CARD_LAST4.cashback });
-        fixed.push({ key: 'spotify', amount: SPOTIFY_PRICE, day: 6, instrument: 'credit', last4: CARD_LAST4.cashback });
+        // Only the ones that have actually been billed by `lastDay`. In the
+        // current month the rest are still to come — that is what makes the
+        // upcoming-bills answer real rather than a replay of history.
+        for (const sub of SUBSCRIPTIONS.filter((x) => x.day <= lastDay)) {
+          fixed.push({
+            key: sub.key,
+            amount: sub.key === 'netflix' ? NETFLIX_PRICE[monthKey] : sub.amount,
+            day: sub.day,
+            instrument: 'credit',
+            last4: CARD_LAST4.cashback,
+          });
+        }
       }
 
       const fixedSum = r2(injected.reduce((a, b) => a + b.amount, 0) + fixed.reduce((a, b) => a + b.amount, 0));

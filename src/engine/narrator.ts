@@ -12,7 +12,26 @@
  *
  * This is the "the model narrates, the platform calculates" principle
  * expressed as a file boundary.
- * ==================================================================== */
+ *
+ * ────────────────────────────────────────────────────────────────────
+ * SIX DESIGN LAWS. These override every feature spec.
+ *
+ *  1. One answer, one idea. Per turn, at most: one text bubble, two
+ *     cards, one chip row. More content goes behind a chip, never into
+ *     the same message. `assertBlockBudget` below enforces this in dev.
+ *  2. The verdict precedes the evidence. Every response opens with one
+ *     sentence carrying the number and the conclusion. Cards support
+ *     that sentence; they never replace it.
+ *  3. Collapse by default. Lists over three items render three rows and
+ *     "Show all N". Cards with more than four metrics show the two that
+ *     matter, and a chip for the rest.
+ *  4. One accent colour per message. Orange, or navy, or one semantic
+ *     tint — never a stack of green, amber, blue and red.
+ *  5. No emoji, anywhere. lucide-react only, strokeWidth 1.75, 16/20px.
+ *  6. Chat is not a dashboard. Six metrics and three progress bars
+ *     belong in Money Insights. Give the one number that answers the
+ *     question and offer a deep link.
+ * ──────────────────────────────────────────────────────────────────── */
 
 import type {
   Block, CardMatch, CardMatchBlock, ChipsBlock, CtaKind, IdleCashCard, Insight, Interpretation,
@@ -386,6 +405,37 @@ function inheritedNote(i: Interpretation, res: ResultObject, lang: Language): Bl
   return text(t(lang, 'inherited_note', { scope }), 'muted');
 }
 
+/* ------------------------------ block budget ------------------------------ */
+
+const CARD_BLOCKS = new Set([
+  'stat', 'chart', 'txnList', 'merchant', 'ranking', 'insightList', 'offer',
+  'cardMatch', 'savingsPlan', 'idleCash', 'moveList', 'accountList',
+  'briefingCard', 'billList', 'alertList', 'subscriptionList', 'scoreCard', 'personalityCard',
+]);
+
+export const BLOCK_BUDGET = { text: 1, cards: 2, chips: 1 } as const;
+
+/**
+ * Law 1, enforced. A turn that wants a third card wants two turns, or a
+ * chip. Dev-only: this warns loudly rather than throwing, so a demo never
+ * dies on a layout rule.
+ */
+export function assertBlockBudget(intent: string, blocks: Block[]): void {
+  if (!import.meta.env?.DEV) return;
+  const text = blocks.filter((b) => b.type === 'text' && b.tone !== 'muted').length;
+  const cards = blocks.filter((b) => CARD_BLOCKS.has(b.type)).length;
+  const chips = blocks.filter((b) => b.type === 'chips').length;
+  if (text > BLOCK_BUDGET.text || cards > BLOCK_BUDGET.cards || chips > BLOCK_BUDGET.chips) {
+    // eslint-disable-next-line no-console
+    console.warn(
+      `[design law 1] "${intent}" renders ${text} text / ${cards} cards / ${chips} chip rows `
+      + `(budget ${BLOCK_BUDGET.text}/${BLOCK_BUDGET.cards}/${BLOCK_BUDGET.chips}). `
+      + `Move something behind a chip.`,
+      blocks.map((b) => b.type),
+    );
+  }
+}
+
 /* --------------------------------- narrate --------------------------------- */
 
 export function narrate(
@@ -683,6 +733,142 @@ export function narrate(
       })));
       if (best.held) push(text(t(lang, 'lead_card_held'), 'muted'));
       push(cardMatchBlock(match, lang));
+      break;
+    }
+
+    case 'briefing': {
+      const b = res.briefing!;
+      const pace = b.paceMultiple !== undefined
+        ? t(lang, 'pace_multiple', { multiple: `${num(b.paceMultiple)}x` })
+        : t(lang, b.paceDirection === 'level' ? 'pace_level' : b.paceDirection === 'ahead' ? 'pace_ahead' : 'pace_behind',
+          { delta: pct(b.pacePct) });
+      push(text(t(lang, b.cadence === 'week' ? 'lead_briefing_week' : 'lead_briefing_day', {
+        amount: money(b.spent, lang),
+        period: b.periodLabel,
+        pace,
+      })));
+      push({
+        type: 'briefingCard',
+        rows: [
+          { label: t(lang, 'brief_row_spent'), value: money(b.spent, lang) },
+          {
+            label: t(lang, 'brief_row_next'),
+            value: b.nextBill ? money(b.nextBill.amount, lang) : '—',
+            sub: b.nextBill ? `${b.nextBill.merchant} · ${formatDay(b.nextBill.due, lang)}` : undefined,
+          },
+          {
+            label: t(lang, 'brief_row_look'),
+            value: '',
+            sub: b.worthALook ? b.worthALook.title : t(lang, 'brief_none'),
+          },
+        ],
+      });
+      break;
+    }
+
+    case 'upcomingBills': {
+      const v = res.bills!;
+      if (v.count === 0) {
+        push(text(t(lang, 'lead_bills_none', { days: num(v.windowDays) })));
+        break;
+      }
+      push(text(t(lang, 'lead_bills', {
+        amount: money(v.total, lang), count: num(v.count), days: num(v.windowDays),
+      })));
+      push({
+        type: 'billList',
+        rows: v.bills.slice(0, 3).map((x) => ({
+          id: x.merchantKey,
+          merchantKey: x.merchantKey,
+          title: x.merchant,
+          sub: formatDay(x.due, lang),
+          value: money(x.amount, lang),
+          muted: x.autoPay ? t(lang, 'bill_autopay') : undefined,
+        })),
+        moreLabel: v.bills.length > 3 ? t(lang, 'show_all', { count: num(v.count) }) : undefined,
+      });
+      break;
+    }
+
+    case 'spendingAlerts': {
+      const alerts = res.insights ?? [];
+      if (alerts.length === 0) {
+        push(text(t(lang, 'lead_alerts_none')));
+        break;
+      }
+      push(text(alerts.length === 1
+        ? t(lang, 'lead_alerts_one')
+        : t(lang, 'lead_alerts', { count: num(alerts.length) })));
+      push({
+        type: 'alertList',
+        rows: alerts.slice(0, 3).map((x) => ({
+          id: x.id,
+          icon: x.kind,
+          title: x.title,
+          sub: x.body,
+          value: x.amount !== undefined ? money(x.amount, lang) : undefined,
+          actions: [t(lang, 'alert_investigate'), t(lang, 'alert_dispute')],
+        })),
+      });
+      break;
+    }
+
+    case 'subscriptions': {
+      const v = res.subscriptionsView!;
+      push(text(t(lang, v.findings.length > 0 ? 'lead_subs' : 'lead_subs_clean', {
+        amount: money(v.monthlyTotal, lang), count: num(v.count),
+      })));
+      push({
+        type: 'subscriptionList',
+        findings: v.findings.map((f) => ({
+          id: f.id,
+          title: f.title,
+          detail: f.detail,
+          value: money(f.monthlyAmount, lang),
+          items: f.items.map((x) => ({
+            id: x.merchantKey, merchantKey: x.merchantKey, title: x.merchant, value: money(x.amount, lang),
+          })),
+          actions: [t(lang, 'subs_pause'), t(lang, 'subs_cancel')],
+        })),
+        allRows: v.all.map((x) => ({
+          id: x.merchantKey,
+          merchantKey: x.merchantKey,
+          title: x.merchant,
+          sub: x.note,
+          value: money(x.amount, lang),
+        })),
+        moreLabel: t(lang, 'show_all', { count: num(v.count) }),
+      });
+      break;
+    }
+
+    case 'healthScore': {
+      const h = res.health!;
+      push(text(t(lang, 'lead_health', { headline: h.headline, score: num(h.score) })));
+      push({
+        type: 'scoreCard',
+        score: h.score,
+        scoreLabel: num(h.score),
+        headline: h.headline,
+        best: { label: h.best.label, detail: h.best.detail },
+        worst: { label: h.worst.label, detail: h.worst.detail },
+      });
+      break;
+    }
+
+    case 'personality': {
+      const p = res.personality!;
+      push(text(t(lang, 'lead_personality', { archetype: p.archetype })));
+      push({
+        type: 'personalityCard',
+        archetype: p.archetype,
+        summary: p.summary,
+        bars: [
+          { label: p.strongest.label, score: p.strongest.score },
+          { label: p.weakest.label, score: p.weakest.score },
+        ],
+        streak: p.streak,
+      });
       break;
     }
 

@@ -12,13 +12,13 @@ const step = (p: ReturnType<typeof buildSavingsPlan>, id: string) => p.steps.fin
 describe('the savings plan', () => {
   it('leads with earning more, not spending less', () => {
     const p = buildSavingsPlan(cust());
-    expect(p.netUpliftAnnual).toBe(4256.21);
+    expect(p.netUpliftAnnual).toBe(4327.3);
     expect(p.netUpliftAnnual).toBeGreaterThan(p.driftTotal);
   });
 
   it('shows how little the current wallet earns', () => {
     // everyday spend runs on debit and a no-rewards credit card
-    expect(buildSavingsPlan(cust()).currentEarnAnnual).toBe(8.28);
+    expect(buildSavingsPlan(cust()).currentEarnAnnual).toBe(55.8);
   });
 
   it('routes each category to the card that actually pays best on it', () => {
@@ -49,7 +49,7 @@ describe('the savings plan', () => {
     const p = buildSavingsPlan(cust());
     const s = step(p, 'solitaire_card');
     expect(s.annualFee).toBe(1500);
-    expect(s.netUpliftAnnual).toBe(1168.52);
+    expect(s.netUpliftAnnual).toBe(1121);
     expect(Math.round((s.grossUpliftAnnual - s.annualFee) * 100) / 100).toBe(s.netUpliftAnnual);
   });
 
@@ -97,7 +97,7 @@ describe('the savings answer in conversation', () => {
     expect(blocks.some((b) => b.type === 'savingsPlan')).toBe(false);
 
     const out = flat(blocks);
-    expect(out).toContain('AED 8,024.78');   // cards + deposits, the whole prize
+    expect(out).toContain('AED 8,095.87');   // cards + deposits, the whole prize
     expect(out).toContain('Interest Saver');
     expect(out).toContain('Cashback Card');
   });
@@ -113,7 +113,7 @@ describe('the savings answer in conversation', () => {
     expect(p.topMoves[0].kind).toBe('deposit');
     expect(p.topMoves[0].amountAnnual).toBe(3768.57);
     expect(p.topMoves[1].amountAnnual).toBe(2232);
-    expect(p.topMoves[2].amountAnnual).toBe(1168.52);
+    expect(p.topMoves[2].amountAnnual).toBe(1121);
     // two of the three use something the customer already holds
     expect(p.topMovesOwned).toBe(2);
   });
@@ -123,7 +123,7 @@ describe('the savings answer in conversation', () => {
     expect(trace.intent).toBe('saveMoney');
     expect(trace.entities.variant).toBe('breakdown');
     expect(blocks.some((b) => b.type === 'savingsPlan')).toBe(true);
-    expect(flat(blocks)).toContain('AED 4,256.21');
+    expect(flat(blocks)).toContain('AED 4,327.3');
   });
 
   it.each([
@@ -174,7 +174,7 @@ describe('the deposit side', () => {
   it('adds the deposit side to the spending side for one total', () => {
     const p = buildSavingsPlan(cust());
     expect(p.idleCash.totalInterestAnnual).toBe(3768.57);
-    expect(p.totalOpportunityAnnual).toBe(8024.78);
+    expect(p.totalOpportunityAnnual).toBe(8095.87);
     expect(Math.round((p.netUpliftAnnual + p.idleCash.totalInterestAnnual) * 100) / 100)
       .toBe(p.totalOpportunityAnnual);
   });
@@ -196,7 +196,7 @@ describe('the crisp answer states each move honestly', () => {
 
     // utilities do earn a little today — the two subscriptions on the cashback card
     const transportBills = p.topMoves.find((m) => m.action.includes('Transport'))!;
-    expect(transportBills.currentAnnual).toBe(8.28);
+    expect(transportBills.currentAnnual).toBe(55.8);
   });
 });
 

@@ -36,7 +36,8 @@ function normalise(raw: string): string {
   return raw
     .toLowerCase()
     .replace(/[ً-ْ]/g, '') // Arabic diacritics
-    .replace(/[?!.,;:'"()]/g, ' ')
+    // Arabic and Urdu punctuation too: ؟ ، ۔ are as common as ? , .
+    .replace(/[?!.,;:'"()؟،؛۔]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -225,6 +226,24 @@ const SIGNALS: Signal[] = [
   { intent: 'saveMoney', weight: 0.95, name: 'save_full', test: /full breakdown|show me everything|التفاصيل الكاملة|पूरा ब्यौरा/ },
   { intent: 'saveMoney', weight: 0.95, name: 'save_money', test: /save (?:more )?(?:money|on my|on what)|how (?:can|do) i save|save on my spend|spend less|reduce (?:my )?spending|cut (?:back|down)|cheaper|get more back|earn more (?:back|on)|make my money work|maximis|maximiz|optimis(?:e|ing) my spend|better value|كيف أوفر|توفير|कैसे बचा|बचत|پیسے بچا/ },
 
+  // briefing — one intent, two cadences
+  { intent: 'briefing', weight: 0.95, name: 'briefing', test: /morning briefing|daily briefing|my briefing|brief me|weekly recap|week in review|how was my week|how(?:'s| is| has) my (?:week|month) (?:been|going)|catch me up|إحاطة|ملخص أسبوعي|साप्ताहिक सारांश/ },
+
+  // upcoming bills
+  { intent: 'upcomingBills', weight: 0.95, name: 'bills_due', test: /what(?:'s| is) due|upcoming bills?|bills? (?:due|coming)|what do i owe|coming out|due this week|next payments?|الفواتير القادمة|कौन से बिल/ },
+
+  // spending alerts — the same intent as "find duplicate charges" and "scan my transactions"
+  { intent: 'spendingAlerts', weight: 0.95, name: 'alerts', test: /spending alerts?|anything (?:unusual|odd|wrong|suspicious)|find duplicate|duplicate charges?|charged twice|scan my transactions|check my transactions|anything i should worry|تنبيهات|कुछ असामान्य/ },
+
+  // subscriptions
+  { intent: 'subscriptions', weight: 0.95, name: 'subs', test: /subscriptions?|recurring (?:charges?|payments?)|what am i subscribed|analyse my subs|analyze my subs|اشتراكات|सब्सक्रिप्शन/ },
+
+  // health score
+  { intent: 'healthScore', weight: 0.95, name: 'health', test: /how am i doing|financial health|health score|am i doing (?:well|ok|alright)|rate my finances|كيف حالي ماليا|मेरी वित्तीय सेहत/ },
+
+  // money personality
+  { intent: 'personality', weight: 0.95, name: 'personality', test: /money personality|spending personality|what kind of spender|my financial personality|شخصيتي المالية|मेरा पैसा व्यक्तित्व/ },
+
   // card recommendation
   { intent: 'cardAdvice', weight: 0.95, name: 'card_advice', test: /which card|what card|best card|right card|card (?:is |would be )?best|recommend(?:ation)?.{0,20}card|compare (?:my |the )?cards|card (?:for|suits|suit) (?:me|my|dining|groceries|travel|shopping)|should i (?:get|apply for|take).{0,20}card|upgrade my card|new credit card|credit card (?:for|options|choices)|أي بطاقة|بطاقة ائتمان|कौन सा कार्ड|क्रेडिट कार्ड|کون سا کارڈ/ },
   { intent: 'cardAdvice', weight: 0.6, name: 'card_named', test: /\bsolitaire\b|platinum privilege|plat priv|noon card|cashback card|سوليتير|بلاتينيوم/ },
@@ -392,6 +411,18 @@ export function interpret(raw: string, session?: SessionState): Interpretation {
 
   if (best === 'saveMoney' && !category && /\bdining\b|\brestaurants?\b|\beating out\b/.test(text)) {
     entities.category = 'Dining';
+  }
+
+  if (best === 'briefing') {
+    entities.cadence = /week|أسبوع|हफ्ते|साप्ताहिक/.test(text) ? 'week' : 'day';
+  }
+
+  // Naming a finding bypasses de-duplication: asking for the duplicate by name
+  // should show the duplicate, even if the briefing mentioned it already.
+  if (best === 'spendingAlerts' || best === 'subscriptions' || best === 'discover') {
+    if (/duplicate|twice/.test(text)) entities.namedFinding = 'duplicate';
+    else if (/price|went up|more expensive|increase/.test(text)) entities.namedFinding = 'priceCreep';
+    else if (/unusual|anomal|odd|suspicious/.test(text)) entities.namedFinding = 'anomaly';
   }
 
   if (best === 'cardAdvice') {

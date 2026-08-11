@@ -108,7 +108,7 @@ describe('demo script', () => {
     const kinds = trace.result.insights!.map((x) => x.kind);
     expect(kinds).toContain('duplicate');
     expect(kinds).toContain('priceCreep');
-    expect(kinds).toContain('loyalty');
+    expect(kinds).toContain('anomaly');
     expect(types(blocks)).toContain('insightList');
   });
 
@@ -122,7 +122,7 @@ describe('demo script', () => {
   it('10. Show transactions above AED 500', () => {
     const { blocks, trace } = say('Show transactions above AED 500');
     expect(trace.intent).toBe('amountFilter');
-    expect(trace.result.rowsTotal).toBe(7);
+    expect(trace.result.rowsTotal).toBe(8);
     expect(trace.result.rows!.every((r) => r.amount > 500)).toBe(true);
     expect(types(blocks)).toContain('deepLink');
   });
@@ -269,9 +269,9 @@ describe('discover rules', () => {
     expect(creep!.body).toContain('AED 55');
   });
 
-  it('surfaces the duplicate, the price creep and the loyalty pattern, in that order', () => {
+  it('surfaces the duplicate, the price creep and the outlier, in that order', () => {
     const { trace } = respond('Anything interesting this month?', INITIAL_SESSION, cust());
-    expect(trace.result.insights!.map((x) => x.kind)).toEqual(['duplicate', 'priceCreep', 'loyalty']);
+    expect(trace.result.insights!.map((x) => x.kind)).toEqual(['duplicate', 'priceCreep', 'anomaly']);
   });
 });
 

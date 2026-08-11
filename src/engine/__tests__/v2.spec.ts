@@ -1,0 +1,212 @@
+import { describe, expect, it } from 'vitest';
+import type { Block } from '../../types';
+import { INITIAL_SESSION, respond } from '../index';
+import { makeCustomer } from '../customer';
+import { detectRecurring, dueWithin, overlappingServices } from '../recurrence';
+import { buildMetrics } from '../metrics';
+
+const cust = () => makeCustomer();
+const CARDS = new Set([
+  'stat', 'chart', 'txnList', 'merchant', 'ranking', 'insightList', 'offer', 'cardMatch',
+  'savingsPlan', 'idleCash', 'moveList', 'accountList', 'briefingCard', 'billList',
+  'alertList', 'subscriptionList', 'scoreCard', 'personalityCard',
+]);
+
+describe('one recurrence detector', () => {
+  it('separates subscriptions from habits', () => {
+    const keys = detectRecurring().map((r) => r.merchantKey);
+    expect(keys).toContain('netflix');
+    expect(keys).toContain('fitnessfirst');
+    // visited every month, but not a recurring charge
+    expect(keys).not.toContain('carrefour');
+    expect(keys).not.toContain('careem');
+    expect(keys).not.toContain('talabat');
+  });
+
+  it('predicts the next due date from the cadence', () => {
+    const due = dueWithin(7);
+    expect(due.length).toBeGreaterThan(0);
+    expect(due.every((d) => d.nextDue > '2026-08-09')).toBe(true);
+    expect(due.map((d) => d.nextDue)).toEqual([...due.map((d) => d.nextDue)].sort());
+  });
+
+  it('is the only place price creep is detected', () => {
+    const netflix = detectRecurring().find((r) => r.merchantKey === 'netflix')!;
+    expect(netflix.previousAmount).toBe(39);
+    expect(netflix.amount).toBe(55);
+    // and the insight rule reads it rather than recomputing
+    const { trace } = respond('Anything unusual?', INITIAL_SESSION, cust());
+    const creep = trace.result.insights?.find((x) => x.kind === 'priceCreep');
+    expect(creep?.body).toContain('AED 39');
+    expect(creep?.body).toContain('AED 55');
+  });
+
+  it('finds two services doing the same job', () => {
+    const overlap = overlappingServices();
+    expect(overlap[0].service).toBe('music');
+    expect(overlap[0].items.map((i) => i.merchantKey).sort()).toEqual(['anghami', 'spotify']);
+  });
+
+  it('a fixed monthly charge is never called an anomaly', () => {
+    const { trace } = respond('Anything unusual?', INITIAL_SESSION, cust());
+    const anomaly = trace.result.insights?.find((x) => x.kind === 'anomaly');
+    const recurring = new Set(detectRecurring().map((r) => r.merchant));
+    if (anomaly) expect([...recurring].some((m) => anomaly.body.includes(m))).toBe(false);
+  });
+});
+
+describe('design law 1: one answer, one idea', () => {
+  it.each([
+    'Morning briefing',
+    "What's due this week?",
+    'Anything unusual?',
+    'Analyse my subscriptions',
+    'How am I doing?',
+    "What's my money personality?",
+  ])('"%s" stays within one text, two cards, one chip row', (utterance) => {
+    const { blocks } = respond(utterance, INITIAL_SESSION, cust());
+    const types = blocks.map((b) => b.type);
+    expect(blocks.filter((b) => b.type === 'text' && b.tone !== 'muted').length).toBeLessThanOrEqual(1);
+    expect(types.filter((x) => CARDS.has(x)).length).toBeLessThanOrEqual(2);
+    expect(types.filter((x) => x === 'chips').length).toBeLessThanOrEqual(1);
+  });
+
+  it('the briefing card carries exactly three rows, never more', () => {
+    const { blocks } = respond('Morning briefing', INITIAL_SESSION, cust());
+    const card = blocks.find((b) => b.type === 'briefingCard');
+    expect(card && card.type === 'briefingCard' && card.rows).toHaveLength(3);
+  });
+
+  it('lists longer than three collapse', () => {
+    const bills = respond("What's due this week?", INITIAL_SESSION, cust()).blocks
+      .find((b) => b.type === 'billList');
+    expect(bills && bills.type === 'billList' && bills.rows.length).toBeLessThanOrEqual(3);
+    expect(bills && bills.type === 'billList' && bills.moreLabel).toBeTruthy();
+  });
+
+  it('alerts arrive collapsed, with their actions behind a tap', () => {
+    const alerts = respond('Anything unusual?', INITIAL_SESSION, cust()).blocks
+      .find((b) => b.type === 'alertList');
+    if (!alerts || alerts.type !== 'alertList') throw new Error('no alert list');
+    expect(alerts.rows.length).toBeLessThanOrEqual(3);
+    expect(alerts.rows.every((r) => r.actions.length === 2)).toBe(true);
+  });
+
+  it('subscriptions lead with findings, not a nine-row inventory', () => {
+    const subs = respond('Analyse my subscriptions', INITIAL_SESSION, cust()).blocks
+      .find((b) => b.type === 'subscriptionList');
+    if (!subs || subs.type !== 'subscriptionList') throw new Error('no subscription list');
+    expect(subs.findings.length).toBeGreaterThan(0);
+    expect(subs.findings.length).toBeLessThanOrEqual(2);
+    expect(subs.moreLabel).toBeTruthy();
+  });
+
+  it('the score card shows exactly two drivers', () => {
+    const card = respond('How am I doing?', INITIAL_SESSION, cust()).blocks
+      .find((b) => b.type === 'scoreCard');
+    if (!card || card.type !== 'scoreCard') throw new Error('no score card');
+    expect(card.best.label).not.toBe(card.worst.label);
+  });
+
+  it('the personality card shows two bars, never four', () => {
+    const card = respond("What's my money personality?", INITIAL_SESSION, cust()).blocks
+      .find((b) => b.type === 'personalityCard');
+    expect(card && card.type === 'personalityCard' && card.bars).toHaveLength(2);
+  });
+});
+
+describe('nothing is surfaced twice in a session', () => {
+  it('the briefing claims a finding, and the next turn does not repeat it', () => {
+    const first = respond('Morning briefing', INITIAL_SESSION, cust());
+    const shown = first.trace.result.briefing?.worthALook?.id;
+    expect(shown).toBeTruthy();
+    expect(first.session.surfaced).toContain(shown);
+
+    const second = respond('Anything interesting this month?', first.session, cust());
+    expect(second.trace.result.insights?.map((x) => x.id)).not.toContain(shown);
+    expect(second.trace.result.filteredAsSeen).toContain(shown);
+  });
+
+  it('asking for a finding by name overrides the filter', () => {
+    const first = respond('Anything unusual?', INITIAL_SESSION, cust());
+    const second = respond('Find duplicate charges', first.session, cust());
+    const kinds = second.trace.result.insights?.map((x) => x.kind) ?? [];
+    expect(kinds).toContain('duplicate');
+  });
+
+  it('says so plainly when filtering leaves nothing', () => {
+    let session = INITIAL_SESSION;
+    for (const q of ['Anything unusual?', 'Anything interesting this month?']) {
+      session = respond(q, session, cust()).session;
+    }
+    const { blocks } = respond('Spending alerts', session, cust());
+    const flat = JSON.stringify(blocks);
+    if (!flat.includes('alertList')) expect(flat).toContain('Nothing new since we last looked');
+  });
+});
+
+describe('one intent map', () => {
+  it.each([
+    'Anything unusual?',
+    'Find duplicate charges',
+    'Scan my transactions',
+    'Spending alerts',
+  ])('"%s" resolves to spendingAlerts', (utterance) => {
+    expect(respond(utterance, INITIAL_SESSION, cust()).trace.intent).toBe('spendingAlerts');
+  });
+
+  it.each(['Morning briefing', 'Weekly recap', 'How was my week?'])(
+    '"%s" resolves to briefing', (utterance) => {
+      expect(respond(utterance, INITIAL_SESSION, cust()).trace.intent).toBe('briefing');
+    },
+  );
+});
+
+describe('roadmap honesty', () => {
+  it('defers roadmap intents when previews are switched off', () => {
+    const { blocks, trace, phase } = respond(
+      'How am I doing?', INITIAL_SESSION, cust(), { showRoadmapPreviews: false },
+    );
+    expect(phase).toBe('PHASE 3');
+    expect(JSON.stringify(blocks)).toContain('roadmap for');
+    expect(blocks.some((b) => b.type === 'scoreCard')).toBe(false);
+    expect(trace.offerDecision.suppressedBy).toMatch(/SUPPRESS_ROADMAP/);
+  });
+
+  it('answers them fully when previews are on', () => {
+    const { blocks, phase } = respond('How am I doing?', INITIAL_SESSION, cust());
+    expect(phase).toBe('PHASE 3');
+    expect(blocks.some((b) => b.type === 'scoreCard')).toBe(true);
+  });
+});
+
+describe('metrics are computed once and read everywhere', () => {
+  it('paces a rolling week against seven typical days', () => {
+    const m = buildMetrics(cust());
+    expect(m.lastSevenDays).toBeGreaterThan(0);
+    expect(m.pacedBaseline).toBeGreaterThan(0);
+    // an exceptional week is stated as a multiple, not a runaway percentage
+    expect(m.paceMultiple).toBeGreaterThan(2);
+  });
+
+  it('the briefing reads the same pace the health score does', () => {
+    const m = buildMetrics(cust());
+    const { trace } = respond('Morning briefing', INITIAL_SESSION, cust());
+    expect(trace.result.briefing?.pacePct).toBe(m.pacePct);
+    expect(trace.result.briefing?.spent).toBe(m.lastSevenDays);
+  });
+});
+
+describe('the new answers render in Arabic', () => {
+  const arabic = (blocks: Block[]) => JSON.stringify(blocks);
+
+  it('alerts and the score card come back in Arabic', () => {
+    const alerts = respond('تنبيهات الإنفاق', INITIAL_SESSION, cust());
+    expect(alerts.trace.language).toBe('ar');
+    expect(arabic(alerts.blocks)).toContain('فتح نزاع');
+
+    const health = respond('كيف حالي ماليًا؟', INITIAL_SESSION, cust());
+    expect(health.trace.language).toBe('ar');
+    expect(health.blocks.some((b) => b.type === 'scoreCard')).toBe(true);
+  });
+});

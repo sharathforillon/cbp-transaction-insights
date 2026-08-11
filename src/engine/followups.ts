@@ -43,6 +43,44 @@ function candidates(i: Interpretation, res: ResultObject, lang: Language): strin
   const push = (s?: string | null) => { if (s) out.push(s); };
 
   switch (res.intent) {
+    // The briefing is a doorway: every chip opens the thing it just mentioned.
+    case 'briefing':
+      push(t(lang, 'chip_alerts'));
+      push(t(lang, 'chip_bills'));
+      push(t(lang, 'chip_subs'));
+      push(t(lang, 'chip_where'));
+      break;
+
+    case 'upcomingBills':
+      push(t(lang, 'chip_subs'));
+      push(t(lang, 'chip_alerts'));
+      push(t(lang, 'chip_where'));
+      break;
+
+    case 'spendingAlerts':
+      push(t(lang, 'chip_subs'));
+      push(t(lang, 'chip_bills'));
+      push(t(lang, 'chip_interesting'));
+      break;
+
+    case 'subscriptions':
+      push(t(lang, 'chip_bills'));
+      push(t(lang, 'chip_save'));
+      push(t(lang, 'chip_alerts'));
+      break;
+
+    case 'healthScore':
+      push(t(lang, 'chip_move_score'));
+      push(t(lang, 'chip_save'));
+      push(t(lang, 'chip_where'));
+      break;
+
+    case 'personality':
+      push(t(lang, 'chip_all_traits'));
+      push(t(lang, 'chip_where'));
+      push(t(lang, 'chip_interesting'));
+      break;
+
     case 'categorySpend':
       push(t(lang, 'chip_show_txns'));
       push(t(lang, 'chip_merchants'));

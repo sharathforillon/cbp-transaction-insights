@@ -28,7 +28,7 @@ export function BrandHeader() {
           className="flex items-center gap-3 rounded-lg py-1 pe-2 text-start"
           aria-label="Mashreq NEO PLUS Al Islami — triple tap for presenter controls"
         >
-          <LotusMark size={26} />
+          <LotusMark size={38} />
           <span className="h-7 w-px bg-white/45" />
           <span className="leading-none text-white">
             <span className="block text-[19px] tracking-[0.02em]">

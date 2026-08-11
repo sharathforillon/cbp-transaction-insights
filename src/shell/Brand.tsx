@@ -1,29 +1,82 @@
 /** Shared brand marks, drawn rather than imaged so nothing loads over the network. */
 
+/**
+ * The Mashreq mark: six leaves fanning out from a single point, each running
+ * from yellow at the base to red-orange at the tip.
+ *
+ * Drawn from one leaf primitive rotated about a shared origin, so the shape
+ * stays true at 22px in the header and at 28px in the chat.
+ */
+const ORIGIN = { x: 1010, y: 640 };
+
+/** angle in degrees (clockwise from east), length, half-width */
+const PETALS: [number, number, number][] = [
+  [176, 1000, 104],
+  [203, 880, 118],
+  [250, 655, 110],
+  [272, 600, 78],
+  [295, 480, 92],
+  [318, 430, 74],
+];
+
+/** A lens shape along +X: base at the origin, tip at `length`. */
+function leafPath(length: number, halfWidth: number): string {
+  const c = length * 0.52;
+  return `M0 0 Q${c} ${-halfWidth} ${length} 0 Q${c} ${halfWidth} 0 0Z`;
+}
+
+function LotusPetals({ fill }: { fill: string }) {
+  return (
+    <g transform={`translate(${ORIGIN.x} ${ORIGIN.y})`}>
+      {PETALS.map(([angle, length, halfWidth]) => (
+        <path
+          key={`${angle}-${length}`}
+          d={leafPath(length, halfWidth)}
+          transform={`rotate(${angle})`}
+          fill={fill}
+        />
+      ))}
+    </g>
+  );
+}
+
+const VIEW_BOX = '0 0 1420 760';
+
 export function LotusMark({ size = 22, color = '#FFFFFF' }: { size?: number; color?: string }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path
-        d="M12 2.5c2.6 2.4 3.9 5.1 3.9 8.1 0 2-.7 3.8-2 5.4 2.5-.5 4.4-1.9 5.7-4.2.5 3.9-1.4 7.1-5 8.7-1.9.8-3.4 1-5.2.5 1.1-.9 1.8-1.8 2.2-2.9-2.6.9-5 .4-7.2-1.5 2.3-.2 4-1 5.2-2.4-2.6-.6-4.3-2.2-5.1-4.7 1.9 1.1 3.7 1.4 5.4.9-1.6-1.6-2.3-3.5-2.1-5.7 1.4 1.2 2.7 1.9 4 2.1-.5-1.7-.4-3.3.2-4.3Z"
-        fill={color}
-      />
+    <svg
+      width={size}
+      height={size * 0.54}
+      viewBox={VIEW_BOX}
+      fill="none"
+      aria-hidden="true"
+      style={{ overflow: 'visible' }}
+    >
+      <LotusPetals fill={color} />
     </svg>
   );
 }
 
 export function LotusGradientMark({ size = 26 }: { size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <svg
+      width={size}
+      height={size * 0.54}
+      viewBox={VIEW_BOX}
+      fill="none"
+      aria-hidden="true"
+      style={{ overflow: 'visible' }}
+    >
       <defs>
-        <linearGradient id="lotusGrad" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="var(--orange-grad-from)" />
-          <stop offset="100%" stopColor="var(--orange-grad-to)" />
+        {/* Along the leaf, not the canvas: yellow where the leaves meet,
+            red-orange at every tip. */}
+        <linearGradient id="mashreqLeaf" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stopColor="#F9C513" />
+          <stop offset="55%" stopColor="#EF7F1F" />
+          <stop offset="100%" stopColor="#E0412A" />
         </linearGradient>
       </defs>
-      <path
-        d="M12 2.5c2.6 2.4 3.9 5.1 3.9 8.1 0 2-.7 3.8-2 5.4 2.5-.5 4.4-1.9 5.7-4.2.5 3.9-1.4 7.1-5 8.7-1.9.8-3.4 1-5.2.5 1.1-.9 1.8-1.8 2.2-2.9-2.6.9-5 .4-7.2-1.5 2.3-.2 4-1 5.2-2.4-2.6-.6-4.3-2.2-5.1-4.7 1.9 1.1 3.7 1.4 5.4.9-1.6-1.6-2.3-3.5-2.1-5.7 1.4 1.2 2.7 1.9 4 2.1-.5-1.7-.4-3.3.2-4.3Z"
-        fill="url(#lotusGrad)"
-      />
+      <LotusPetals fill="url(#mashreqLeaf)" />
     </svg>
   );
 }

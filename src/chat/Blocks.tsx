@@ -1,13 +1,14 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   AlertTriangle, ArrowDownRight, ArrowUpRight, BadgeCheck, Check, ChevronRight, Copy, Flame,
   Plus, Repeat, Sparkles, Store, TrendingDown, TrendingUp, Clock, PieChart,
 } from 'lucide-react';
 import type {
-  AccountListBlock, Block, CardMatchBlock, ChartBlock, ChipsBlock, CtaKind, DeepLinkBlock,
-  IdleCashCard, InsightListBlock, InsightKind, MerchantBlock, MoveListBlock, OfferBlock,
-  RankingBlock, SavingsPlanBlock, StatBlock, TextBlock, TxnListBlock,
+  AccountListBlock, AlertListBlock, BillListBlock, Block, BriefingCardBlock, CardMatchBlock,
+  ChartBlock, ChipsBlock, CtaKind, DeepLinkBlock, IdleCashCard, InsightListBlock, InsightKind,
+  MerchantBlock, MoveListBlock, OfferBlock, PersonalityCardBlock, RankingBlock, Row,
+  SavingsPlanBlock, ScoreCardBlock, StatBlock, SubscriptionListBlock, TextBlock, TxnListBlock,
 } from '../types';
 import { MerchantAvatar } from './MerchantAvatar';
 import { useStore } from '../state/context';
@@ -860,6 +861,293 @@ function MoveListView({ block, animate }: { block: MoveListBlock; animate: boole
 }
 
 
+
+/* ---------------------------- the one list row ---------------------------- */
+
+/**
+ * Every list row in the app — bills, alerts, subscriptions, transactions —
+ * is this component: mark left, two lines of text, value right, 44px tall.
+ * Consistency here is what stops the additions feeling accumulated.
+ */
+function ListRow({
+  row, icon, trailing, onClick,
+}: {
+  row: Row;
+  icon?: ReactNode;
+  trailing?: ReactNode;
+  onClick?: () => void;
+}) {
+  const body = (
+    <>
+      {icon ?? (row.merchantKey ? <MerchantAvatar merchantKey={row.merchantKey} size={32} /> : null)}
+      <span className="min-w-0 flex-1">
+        {/* The headline is the point of the row — let it wrap rather than
+            truncate it to make room for a number. */}
+        <span className="line-clamp-2 block text-[14px] leading-snug text-ink" style={{ fontWeight: 600 }}>
+          {row.title}
+        </span>
+        {row.sub && <span className="mt-0.5 block text-[12px] leading-snug text-muted">{row.sub}</span>}
+      </span>
+      <span className="flex shrink-0 flex-col items-end">
+        {row.value && (
+          <span className="whitespace-nowrap text-[14px] text-ink" style={{ fontWeight: 700 }}>{row.value}</span>
+        )}
+        {row.muted && <span className="mt-0.5 text-[11px] text-muted">{row.muted}</span>}
+      </span>
+      {trailing}
+    </>
+  );
+
+  if (!onClick) {
+    return <div className="flex min-h-[44px] items-center gap-3 px-3.5 py-2.5">{body}</div>;
+  }
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex min-h-[44px] w-full items-center gap-3 px-3.5 py-2.5 text-start transition-colors hover:bg-appbg"
+    >
+      {body}
+    </button>
+  );
+}
+
+function ListCard({ children }: { children: ReactNode }) {
+  return (
+    <div className="overflow-hidden rounded-card border border-line bg-card shadow-card">
+      <ul className="divide-y divide-[var(--border)]">{children}</ul>
+    </div>
+  );
+}
+
+function ShowAll({ label }: { label: string }) {
+  return (
+    <li>
+      <button
+        type="button"
+        className="w-full px-3.5 py-2.5 text-start text-[13px] text-brand transition-colors hover:bg-appbg"
+        style={{ fontWeight: 700 }}
+      >
+        {label}
+      </button>
+    </li>
+  );
+}
+
+/* -------------------------------- briefing -------------------------------- */
+
+function BriefingCardView({ block }: { block: BriefingCardBlock }) {
+  return (
+    <ListCard>
+      {block.rows.map((r) => (
+        <li key={r.label} className="flex min-h-[44px] items-center justify-between gap-3 px-3.5 py-2.5">
+          <span className="min-w-0">
+            <span className="block text-[11px] uppercase tracking-[0.09em] text-muted" style={{ fontWeight: 700 }}>
+              {r.label}
+            </span>
+            {r.sub && <span className="mt-0.5 block truncate text-[13px] text-ink">{r.sub}</span>}
+          </span>
+          {r.value && (
+            <span className="shrink-0 whitespace-nowrap text-[15px] text-navy" style={{ fontWeight: 800 }}>{r.value}</span>
+          )}
+        </li>
+      ))}
+    </ListCard>
+  );
+}
+
+/* --------------------------------- bills --------------------------------- */
+
+function BillListView({ block }: { block: BillListBlock }) {
+  return (
+    <ListCard>
+      {block.rows.map((r) => <li key={r.id}><ListRow row={r} /></li>)}
+      {block.moreLabel && <ShowAll label={block.moreLabel} />}
+    </ListCard>
+  );
+}
+
+/* --------------------------------- alerts --------------------------------- */
+
+function AlertListView({ block }: { block: AlertListBlock }) {
+  // Collapsed first. Expanding is a deliberate act, so three alerts do not
+  // arrive as six buttons.
+  const [open, setOpen] = useState<string | null>(null);
+
+  return (
+    <ListCard>
+      {block.rows.map((r) => {
+        const Icon = INSIGHT_ICON[(r.icon ?? 'anomaly') as InsightKind] ?? AlertTriangle;
+        const isOpen = open === r.id;
+        return (
+          <li key={r.id}>
+            <ListRow
+              row={{ ...r, sub: isOpen ? r.sub : undefined }}
+              icon={(
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-tint">
+                  <Icon size={16} strokeWidth={1.75} className="text-[var(--brand-orange)]" />
+                </span>
+              )}
+              trailing={(
+                <ChevronRight
+                  size={16}
+                  strokeWidth={2}
+                  className={['shrink-0 text-muted transition-transform', isOpen ? 'rotate-90' : ''].join(' ')}
+                />
+              )}
+              onClick={() => setOpen(isOpen ? null : r.id)}
+            />
+            {isOpen && (
+              <div className="flex gap-2 px-3.5 pb-3">
+                {r.actions.map((a, idx) => (
+                  <button
+                    key={a}
+                    type="button"
+                    className={[
+                      'rounded-full px-3.5 py-2 text-[12px]',
+                      idx === 0 ? 'bg-brand text-white' : 'border border-line text-ink-soft',
+                    ].join(' ')}
+                    style={{ fontWeight: 700 }}
+                  >
+                    {a}
+                  </button>
+                ))}
+              </div>
+            )}
+          </li>
+        );
+      })}
+    </ListCard>
+  );
+}
+
+/* ----------------------------- subscriptions ----------------------------- */
+
+function SubscriptionListView({ block }: { block: SubscriptionListBlock }) {
+  const [showAll, setShowAll] = useState(false);
+
+  return (
+    <ListCard>
+      {block.findings.map((f) => (
+        <li key={f.id} className="px-3.5 py-3">
+          <div className="flex items-baseline justify-between gap-3">
+            <span className="text-[14px] leading-snug text-ink" style={{ fontWeight: 700 }}>{f.title}</span>
+            <span className="shrink-0 whitespace-nowrap text-[14px] text-navy" style={{ fontWeight: 800 }}>{f.value}</span>
+          </div>
+          <p className="mt-0.5 text-[12px] leading-snug text-muted">{f.detail}</p>
+          <div className="mt-2 flex gap-2">
+            {f.actions.map((a, idx) => (
+              <button
+                key={a}
+                type="button"
+                className={[
+                  'rounded-full px-3.5 py-2 text-[12px]',
+                  idx === 0 ? 'bg-brand text-white' : 'border border-line text-ink-soft',
+                ].join(' ')}
+                style={{ fontWeight: 700 }}
+              >
+                {a}
+              </button>
+            ))}
+          </div>
+        </li>
+      ))}
+
+      {showAll
+        ? block.allRows.map((r) => <li key={r.id}><ListRow row={r} /></li>)
+        : block.moreLabel && (
+          <li>
+            <button
+              type="button"
+              onClick={() => setShowAll(true)}
+              className="w-full px-3.5 py-2.5 text-start text-[13px] text-brand transition-colors hover:bg-appbg"
+              style={{ fontWeight: 700 }}
+            >
+              {block.moreLabel}
+            </button>
+          </li>
+        )}
+    </ListCard>
+  );
+}
+
+/* ------------------------------- health score ------------------------------- */
+
+function ScoreCardView({ block, animate }: { block: ScoreCardBlock; animate: boolean }) {
+  const R = 26;
+  const circumference = 2 * Math.PI * R;
+
+  return (
+    <div className="rounded-card border border-line bg-card p-4 shadow-card">
+      <div className="flex items-center gap-4">
+        <span className="relative flex h-[68px] w-[68px] shrink-0 items-center justify-center">
+          <svg width="68" height="68" viewBox="0 0 68 68" className="-rotate-90">
+            <circle cx="34" cy="34" r={R} fill="none" stroke="var(--bg)" strokeWidth="6" />
+            <motion.circle
+              cx="34" cy="34" r={R} fill="none"
+              stroke="var(--navy)" strokeWidth="6" strokeLinecap="round"
+              strokeDasharray={circumference}
+              initial={animate ? { strokeDashoffset: circumference } : false}
+              animate={{ strokeDashoffset: circumference * (1 - block.score / 100) }}
+              transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
+            />
+          </svg>
+          <span className="absolute text-[20px] text-navy" style={{ fontWeight: 800 }}>{block.scoreLabel}</span>
+        </span>
+        <p className="text-[13px] leading-snug text-ink-soft">{block.headline}</p>
+      </div>
+
+      {/* Exactly two drivers: the one helping most, the one dragging most. */}
+      <ul className="mt-3.5 space-y-2 border-t border-line pt-3">
+        {[block.best, block.worst].map((d, i) => (
+          <li key={d.label} className="flex items-start gap-2">
+            {i === 0
+              ? <TrendingUp size={14} strokeWidth={1.75} className="mt-[3px] shrink-0 text-[var(--success)]" />
+              : <TrendingDown size={14} strokeWidth={1.75} className="mt-[3px] shrink-0 text-muted" />}
+            <span className="min-w-0">
+              <span className="block text-[13px] text-ink" style={{ fontWeight: 600 }}>{d.label}</span>
+              <span className="block text-[12px] leading-snug text-muted">{d.detail}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/* ------------------------------- personality ------------------------------- */
+
+function PersonalityCardView({ block, animate }: { block: PersonalityCardBlock; animate: boolean }) {
+  return (
+    <div className="rounded-card border border-line bg-card p-4 shadow-card">
+      <p className="text-[15px] text-ink" style={{ fontWeight: 800 }}>{block.archetype}</p>
+      <p className="mt-1 text-[13px] leading-snug text-ink-soft">{block.summary}</p>
+
+      <ul className="mt-3 space-y-2.5">
+        {block.bars.map((b, i) => (
+          <li key={b.label}>
+            <div className="flex items-baseline justify-between">
+              <span className="text-[12px] text-ink-soft" style={{ fontWeight: 600 }}>{b.label}</span>
+              <span className="text-[12px] text-muted">{b.score}</span>
+            </div>
+            <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-appbg">
+              <motion.div
+                className={['h-full rounded-full', i === 0 ? 'bg-navy' : 'bg-[var(--bar-idle)]'].join(' ')}
+                initial={animate ? { width: 0 } : false}
+                animate={{ width: `${Math.min(100, b.score)}%` }}
+                transition={{ duration: 0.45, delay: animate ? i * 0.06 : 0, ease: [0.22, 1, 0.36, 1] }}
+              />
+            </div>
+          </li>
+        ))}
+      </ul>
+
+      <p className="mt-3 text-[12px] text-muted">{block.streak}</p>
+    </div>
+  );
+}
+
+
 /* --------------------------------- offer --------------------------------- */
 
 function OfferView({ block, messageId, dismissed }: { block: OfferBlock; messageId: string; dismissed?: boolean }) {
@@ -991,6 +1279,12 @@ export function BlockView({
     case 'idleCash': return <IdleCashCardView card={block} showHead={false} />;
     case 'accountList': return <AccountListView block={block} />;
     case 'moveList': return <MoveListView block={block} animate={animate} />;
+    case 'briefingCard': return <BriefingCardView block={block} />;
+    case 'billList': return <BillListView block={block} />;
+    case 'alertList': return <AlertListView block={block} />;
+    case 'subscriptionList': return <SubscriptionListView block={block} />;
+    case 'scoreCard': return <ScoreCardView block={block} animate={animate} />;
+    case 'personalityCard': return <PersonalityCardView block={block} animate={animate} />;
     case 'offer': return <OfferView block={block} messageId={messageId} dismissed={dismissedOffer} />;
     case 'chips': return <ChipsView block={block} />;
     case 'deepLink': return <DeepLinkView block={block} />;

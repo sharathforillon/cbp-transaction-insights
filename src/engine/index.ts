@@ -8,11 +8,15 @@
  * complaint lock) have somewhere to live.
  * ------------------------------------------------------------------ */
 
-import type { Block, Customer, SessionState, Trace } from '../types';
+import type {
+  Block, Customer, Interpretation, OfferDecision, ResultObject, RoadmapPhase, SessionState, Trace,
+} from '../types';
+import { ROADMAP_PHASE } from '../types';
+import { t } from './strings';
 import { interpret } from './nlu';
-import { runQuery, categorySpend } from './query';
+import { runQuery, categorySpend, unknown as unknownResult } from './query';
 import { decideOffer } from './crosssell';
-import { narrate, narrateSeed } from './narrator';
+import { assertBlockBudget, narrate, narrateSeed } from './narrator';
 import { OFFER_COOLDOWN_TURNS, planFollowUps } from './followups';
 import { buildTrace, startTimer } from './trace';
 import { collectInsights } from './insights';
@@ -22,6 +26,8 @@ export interface TurnResult {
   blocks: Block[];
   trace: Trace;
   session: SessionState;
+  /** set when the answer is beyond the MVP, so the UI can label it */
+  phase?: RoadmapPhase;
 }
 
 const MAX_CHIPS_PER_TURN = 3;
@@ -35,15 +41,67 @@ export const INITIAL_SESSION: SessionState = {
   offerOnLastTurn: false,
   dismissedCategories: [],
   complaintLock: false,
+  surfaced: [],
 };
 
-export function respond(utterance: string, session: SessionState, customer: Customer): TurnResult {
+/** The honest answer when a roadmap capability is switched off. */
+function deferToPhaseOne(
+  utterance: string,
+  interpretation: Interpretation,
+  session: SessionState,
+  phase: RoadmapPhase,
+  timer: ReturnType<typeof startTimer>,
+): TurnResult {
+  const lang = interpretation.language;
+  const blocks: Block[] = [
+    { type: 'text', text: t(lang, 'roadmap_deflect', { phase: t(lang, phase === 'PHASE 2' ? 'phase_2' : 'phase_3') }) },
+    { type: 'chips', chips: [t(lang, 'chip_where'), t(lang, 'chip_save')] },
+  ];
+  const result = unknownResult(interpretation);
+  const decision = { offer: null, ruleEvaluations: [], suppressedBy: `SUPPRESS_ROADMAP — "${interpretation.intent}" is ${phase} and previews are off` };
+  timer.mark('query');
+  return {
+    blocks,
+    trace: buildTrace(utterance, interpretation, result, 'roadmapDeferral', decision, blocks, timer.stages()),
+    session,
+    phase,
+  };
+}
+
+/** Ids of every finding this turn actually put in front of the customer. */
+function surfacedThisTurn(result: ResultObject, decision: OfferDecision): string[] {
+  const ids: string[] = [];
+  for (const x of result.insights ?? []) ids.push(x.id);
+  if (result.briefing?.worthALook) ids.push(result.briefing.worthALook.id);
+  for (const f of result.subscriptionsView?.findings ?? []) ids.push(f.id);
+  if (decision.offer) ids.push(decision.offer.id);
+  return ids;
+}
+
+export interface RespondOptions {
+  /** false makes roadmap intents defer to their Phase 1 equivalent */
+  showRoadmapPreviews?: boolean;
+}
+
+export function respond(
+  utterance: string,
+  session: SessionState,
+  customer: Customer,
+  options: RespondOptions = {},
+): TurnResult {
   const timer = startTimer();
 
   const interpretation = interpret(utterance, session);
   timer.mark('nlu');
 
-  const { result, fnName } = runQuery(interpretation, customer);
+  // Roadmap intents can be switched off, so one build demos either the MVP
+  // scope or the full vision — deliberately, rather than by accident.
+  const phase = ROADMAP_PHASE[interpretation.intent];
+  if (phase && options.showRoadmapPreviews === false) {
+    return deferToPhaseOne(utterance, interpretation, session, phase, timer);
+  }
+
+  const { result, fnName } = runQuery(interpretation, customer, session);
   timer.mark('query');
 
   const decision = decideOffer(interpretation, result, customer, session);
@@ -51,6 +109,7 @@ export function respond(utterance: string, session: SessionState, customer: Cust
 
   const followUps = planFollowUps(interpretation, result, session, utterance);
   const blocks = narrate(interpretation, result, decision, followUps);
+  assertBlockBudget(interpretation.intent, blocks);
   timer.mark('narrator');
 
   // Scope carries forward, but a merchant and a category never accumulate:
@@ -77,12 +136,16 @@ export function respond(utterance: string, session: SessionState, customer: Cust
     // couple of turns, so the conversation moves on without running dry.
     askedQuestions: [...(session.askedQuestions ?? []), utterance],
     recentChips: [...followUps, ...(session.recentChips ?? [])].slice(0, MAX_CHIPS_PER_TURN * OFFER_COOLDOWN_TURNS),
+    // Anything shown this turn is remembered, so the next turn does not
+    // present the same finding as though it were news.
+    surfaced: [...new Set([...(session.surfaced ?? []), ...surfacedThisTurn(result, decision)])],
   };
 
   return {
     blocks,
     trace: buildTrace(utterance, interpretation, result, fnName, decision, blocks, timer.stages()),
     session: next,
+    phase,
   };
 }
 

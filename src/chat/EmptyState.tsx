@@ -2,19 +2,46 @@ import { ChevronRight, History } from 'lucide-react';
 import { LotusGradientMark } from '../shell/Brand';
 import { CUSTOMER, makeCustomer } from '../engine/customer';
 import { openingBrief } from '../engine/narrator';
+import { money } from '../engine/format';
 import { useStore } from '../state/context';
 
 const STARTERS = [
   'Where did my money go this month?',
   'How can I save more money on my spending?',
   'Which card suits my spending?',
-  'Show my Talabat orders',
+  'Analyse my subscriptions',
   'Why was July so expensive?',
   'Anything interesting this month?',
 ];
 
 /** Computed once at module load — the ledger is fixed, so this never changes. */
 const brief = openingBrief(makeCustomer(), 'en');
+
+/**
+ * Seven days of spend, small enough to sit inside a line of text. The tallest
+ * day is picked out in navy, which is what "3.7x a usual week" actually looks
+ * like — no axis, no legend, no second colour.
+ */
+function WeekSpark({ days }: { days: { label: string; value: number }[] }) {
+  const peak = days.reduce((a, d) => (d.value > a ? d.value : a), 0);
+  if (peak <= 0) return null;
+
+  return (
+    <span className="flex h-7 shrink-0 items-end gap-[3px]" aria-hidden="true">
+      {days.map((d) => {
+        const tallest = d.value === peak;
+        return (
+          <span
+            key={d.label}
+            title={`${d.label}: ${money(d.value)}`}
+            className={['w-[4px] rounded-[2px]', tallest ? 'bg-navy' : 'bg-[#D3D9E2]'].join(' ')}
+            style={{ height: `${Math.max(14, (d.value / peak) * 100)}%` }}
+          />
+        );
+      })}
+    </span>
+  );
+}
 
 export function EmptyState() {
   const { send, hasHistory } = useStore();
@@ -58,6 +85,7 @@ export function EmptyState() {
             <span className="mt-1 block text-[12px] leading-snug text-muted">{brief.detail}</span>
           )}
         </span>
+        <WeekSpark days={brief.spark} />
         <ChevronRight size={16} strokeWidth={2} className="shrink-0 text-muted rtl:rotate-180" />
       </button>
 

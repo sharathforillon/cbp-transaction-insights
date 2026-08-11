@@ -414,7 +414,11 @@ function inheritedNote(i: Interpretation, res: ResultObject, lang: Language): Bl
  * Same numbers as the full briefing, read from metrics.ts — this only picks
  * the template and formats.
  */
-export function openingBrief(customer: Customer, lang: Language): { headline: string; detail?: string } {
+export function openingBrief(customer: Customer, lang: Language): {
+  headline: string;
+  detail?: string;
+  spark: { label: string; value: number }[];
+} {
   const m = buildMetrics(customer);
   const pace = m.paceMultiple !== undefined
     ? t(lang, 'pace_multiple', { multiple: `${num(m.paceMultiple)}x` })
@@ -424,6 +428,9 @@ export function openingBrief(customer: Customer, lang: Language): { headline: st
   return {
     headline: t(lang, 'brief_strip', { amount: money(m.lastSevenDays, lang), pace }),
     detail: collectInsights(monthKey(TODAY))[0]?.short,
+    // Seven days of shape. The component decides the pixels; the numbers
+    // are the same ones behind the sentence.
+    spark: m.weekSeries.map((d) => ({ label: formatDay(d.label, lang), value: d.value })),
   };
 }
 

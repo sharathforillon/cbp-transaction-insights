@@ -36,6 +36,8 @@ export interface Metrics {
   monthToDate: number;
   /** rolling seven days, and what seven typical days look like */
   lastSevenDays: number;
+  /** the shape of those seven days, oldest first */
+  weekSeries: { label: string; value: number }[];
   pacedBaseline: number;
   pacePct: number;
   /** set when the week is more than double a normal one — "3.7x" reads
@@ -67,6 +69,10 @@ export function buildMetrics(customer: Customer): Metrics {
   );
   const weekFrom = shiftDays(TODAY, -6);
   const lastSevenDays = sumOf(SPEND.filter((t) => t.date >= weekFrom && t.date <= TODAY));
+  const weekSeries = Array.from({ length: 7 }, (_, idx) => {
+    const day = shiftDays(weekFrom, idx);
+    return { label: day, value: sumOf(SPEND.filter((t) => t.date === day)) };
+  });
   const pacedBaseline = r2((typicalMonth / lastDayOf(thisMonth)) * 7);
   const pacePct = pacedBaseline > 0 ? r2(((lastSevenDays - pacedBaseline) / pacedBaseline) * 100) : 0;
 
@@ -79,6 +85,7 @@ export function buildMetrics(customer: Customer): Metrics {
     savingsRatePct,
     monthToDate,
     lastSevenDays,
+    weekSeries,
     pacedBaseline,
     pacePct,
     paceMultiple: pacedBaseline > 0 && lastSevenDays / pacedBaseline >= 2

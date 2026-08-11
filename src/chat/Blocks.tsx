@@ -195,25 +195,36 @@ function MerchantView({ block }: { block: MerchantBlock }) {
 /* -------------------------------- ranking -------------------------------- */
 
 function RankingView({ block, animate }: { block: RankingBlock; animate: boolean }) {
+  // Merchant rows carry their brand mark; category rows have nothing to show.
+  const withMarks = block.rows.some((r) => r.merchantKey);
+
   return (
     <div className="rounded-card border border-line bg-card p-3.5 shadow-card">
       <ul className="space-y-3">
         {block.rows.map((r, i) => (
-          <li key={`${r.label}-${i}`}>
-            <div className="flex items-baseline justify-between gap-3">
-              <span className="truncate text-[13px] text-ink first-letter:uppercase" style={{ fontWeight: 600 }}>{r.label}</span>
-              <span className="whitespace-nowrap text-[13px] text-ink" style={{ fontWeight: 700 }}>{r.value}</span>
-            </div>
-            <div className="mt-1.5 flex items-center gap-2">
-              <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-appbg">
-                <motion.div
-                  className={['h-full rounded-full', i === 0 ? 'bg-navy' : 'bg-[var(--bar-idle)]'].join(' ')}
-                  initial={animate ? { width: 0 } : false}
-                  animate={{ width: `${Math.min(100, r.sharePct)}%` }}
-                  transition={{ duration: 0.45, delay: animate ? i * 0.05 : 0, ease: [0.22, 1, 0.36, 1] }}
-                />
+          <li key={`${r.label}-${i}`} className={withMarks ? 'flex items-start gap-2.5' : undefined}>
+            {withMarks && (
+              r.merchantKey
+                ? <MerchantAvatar merchantKey={r.merchantKey} size={30} />
+                : <span className="h-[30px] w-[30px] shrink-0" />
+            )}
+
+            <div className="min-w-0 flex-1">
+              <div className="flex items-baseline justify-between gap-3">
+                <span className="truncate text-[13px] text-ink first-letter:uppercase" style={{ fontWeight: 600 }}>{r.label}</span>
+                <span className="whitespace-nowrap text-[13px] text-ink" style={{ fontWeight: 700 }}>{r.value}</span>
               </div>
-              <span className="w-[46px] shrink-0 text-end text-[11px] text-muted">{r.count}</span>
+              <div className="mt-1.5 flex items-center gap-2">
+                <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-appbg">
+                  <motion.div
+                    className={['h-full rounded-full', i === 0 ? 'bg-navy' : 'bg-[var(--bar-idle)]'].join(' ')}
+                    initial={animate ? { width: 0 } : false}
+                    animate={{ width: `${Math.min(100, r.sharePct)}%` }}
+                    transition={{ duration: 0.45, delay: animate ? i * 0.05 : 0, ease: [0.22, 1, 0.36, 1] }}
+                  />
+                </div>
+                <span className="w-[46px] shrink-0 text-end text-[11px] text-muted">{r.count}</span>
+              </div>
             </div>
           </li>
         ))}

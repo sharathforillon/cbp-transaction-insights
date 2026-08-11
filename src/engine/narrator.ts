@@ -129,6 +129,7 @@ function rankingBlock(res: ResultObject, lang: Language, limit = 5): RankingBloc
       value: money(r.value, lang),
       sharePct: r.sharePct,
       count: num(r.count),
+      merchantKey: r.merchantKey,
     })),
   };
 }

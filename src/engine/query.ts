@@ -276,15 +276,21 @@ function rankCategories(rows: Transaction[], total: number): RankRow[] {
 }
 
 function rankMerchants(rows: Transaction[], total: number): RankRow[] {
-  const map = new Map<string, { value: number; count: number }>();
+  const map = new Map<string, { value: number; count: number; key: string }>();
   for (const t of rows) {
-    const cur = map.get(t.merchant) ?? { value: 0, count: 0 };
+    const cur = map.get(t.merchant) ?? { value: 0, count: 0, key: t.merchantKey };
     cur.value += t.amount;
     cur.count += 1;
     map.set(t.merchant, cur);
   }
   return [...map.entries()]
-    .map(([label, v]) => ({ label, value: r2(v.value), sharePct: total ? r2((v.value / total) * 100) : 0, count: v.count }))
+    .map(([label, v]) => ({
+      label,
+      value: r2(v.value),
+      sharePct: total ? r2((v.value / total) * 100) : 0,
+      count: v.count,
+      merchantKey: v.key,
+    }))
     .sort((a, b) => b.value - a.value);
 }
 

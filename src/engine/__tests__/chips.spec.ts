@@ -135,3 +135,24 @@ describe('follow-ups are contextual and keep moving', () => {
     expect(a.filter((c) => b.includes(c))).toEqual([]);
   });
 });
+
+describe('merchant rankings carry their brand marks', () => {
+  const customer = makeCustomer();
+
+  it('a merchant breakdown row knows which merchant it is', () => {
+    const first = respond('Where did my money go this month?', INITIAL_SESSION, customer);
+    const second = respond('Which merchants?', first.session, customer);
+    const ranking = second.blocks.find((b) => b.type === 'ranking');
+    if (!ranking || ranking.type !== 'ranking') throw new Error('no ranking block');
+    expect(ranking.rows.length).toBeGreaterThan(0);
+    expect(ranking.rows.every((r) => Boolean(r.merchantKey))).toBe(true);
+    expect(ranking.rows[0].merchantKey).toBe('carrefour');
+  });
+
+  it('a category breakdown has no merchant to mark', () => {
+    const turn = respond('Where did my money go this month?', INITIAL_SESSION, customer);
+    const ranking = turn.blocks.find((b) => b.type === 'ranking');
+    if (!ranking || ranking.type !== 'ranking') throw new Error('no ranking block');
+    expect(ranking.rows.every((r) => r.merchantKey === undefined)).toBe(true);
+  });
+});

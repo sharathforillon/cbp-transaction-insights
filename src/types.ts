@@ -186,6 +186,8 @@ export interface RankRow {
   value: number;
   sharePct: number;
   count: number;
+  /** set when the row is a merchant, so the UI can show its mark */
+  merchantKey?: string;
 }
 
 export interface ResultObject {
@@ -521,7 +523,7 @@ export interface OfferBlock {
 
 export interface RankingBlock {
   type: 'ranking';
-  rows: { label: string; value: string; sharePct: number; count: string }[];
+  rows: { label: string; value: string; sharePct: number; count: string; merchantKey?: string }[];
 }
 
 export interface CardMatchBlock {

@@ -290,15 +290,19 @@ function CardFace({ block }: { block: CardMatchBlock }) {
           <p className="text-[15px] leading-tight" style={{ fontWeight: 800 }}>{name}</p>
           <p className="mt-1 text-[12px] leading-snug" style={{ opacity: 0.85 }}>{tagline}</p>
         </div>
-        {block.best.heldLabel && (
-          <span
-            className="inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-[3px] text-[10px]"
-            style={{ background: ink === 'dark' ? 'rgba(0,0,0,.12)' : 'rgba(255,255,255,.22)', fontWeight: 700 }}
-          >
-            <BadgeCheck size={11} strokeWidth={2.5} />
-            {block.best.heldLabel}
-          </span>
-        )}
+        {/* Owned reads as reassurance, new reads as an invitation — but either
+            way the customer is told, never left to guess. */}
+        <span
+          className="inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-[4px] text-[10px] tracking-[0.06em]"
+          style={
+            block.best.held
+              ? { background: '#FFFFFF', color: '#0E7C4A', fontWeight: 800 }
+              : { background: ink === 'dark' ? 'rgba(0,0,0,.16)' : 'rgba(255,255,255,.26)', fontWeight: 800 }
+          }
+        >
+          {block.best.held ? <BadgeCheck size={11} strokeWidth={2.75} /> : <Plus size={11} strokeWidth={3} />}
+          {block.best.heldLabel}
+        </span>
       </div>
 
       <div className="relative mt-5 flex items-end justify-between">
@@ -334,6 +338,12 @@ function CardMatchView({ block, animate }: { block: CardMatchBlock; animate: boo
         </p>
         <p className="mb-3 mt-0.5 text-[13px] text-ink-soft">{block.subhead}</p>
         <CardFace block={block} />
+
+        {/* The decision is made looking at the card, so the action lives here
+            rather than at the foot of a long comparison. */}
+        <div className="mt-3">
+          <ActionButton label={block.cta} done={block.ctaDone} kind={block.ctaKind} full />
+        </div>
       </div>
 
       <div className="p-3.5">

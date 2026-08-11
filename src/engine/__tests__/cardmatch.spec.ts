@@ -152,3 +152,40 @@ describe('card advice in conversation', () => {
     expect(transport.earned).toBe(2226);
   });
 });
+
+describe('the card comparison always says whether you own it, and how to get it', () => {
+  it('labels a card the customer does not hold as new, with an Apply action', () => {
+    const noCards = makeCustomer({ holdings: ['current_account', 'debit_card'] });
+    const { blocks } = respond('Which card suits my spending?', INITIAL_SESSION, noCards);
+    const match = blocks.find((b) => b.type === 'cardMatch');
+    if (!match || match.type !== 'cardMatch') throw new Error('no card match block');
+    expect(match.best.held).toBe(false);
+    expect(match.best.heldLabel).toBe('NEW CARD');
+    expect(match.cta).toBe('Apply now');
+    expect(match.ctaKind).toBe('apply');
+  });
+
+  it('labels a card the customer does hold as owned, and does not ask them to apply', () => {
+    const holder = makeCustomer({ holdings: ['current_account', 'debit_card', 'solitaire_card'] });
+    const { blocks } = respond('Which card suits my spending?', INITIAL_SESSION, holder);
+    const match = blocks.find((b) => b.type === 'cardMatch');
+    if (!match || match.type !== 'cardMatch') throw new Error('no card match block');
+    expect(match.best.held).toBe(true);
+    expect(match.best.heldLabel).toBe('YOU OWN THIS');
+    expect(match.cta).not.toBe('Apply now');
+    expect(match.ctaKind).toBe('activate');
+  });
+
+  it('never leaves ownership unstated', () => {
+    for (const holdings of [
+      ['current_account', 'debit_card'],
+      ['current_account', 'debit_card', 'cashback_card'],
+      ['current_account', 'debit_card', 'solitaire_card'],
+    ] as const) {
+      const { blocks } = respond('Which card suits my spending?', INITIAL_SESSION, makeCustomer({ holdings: [...holdings] }));
+      const match = blocks.find((b) => b.type === 'cardMatch');
+      if (!match || match.type !== 'cardMatch') throw new Error('no card match block');
+      expect(['YOU OWN THIS', 'NEW CARD']).toContain(match.best.heldLabel);
+    }
+  });
+});

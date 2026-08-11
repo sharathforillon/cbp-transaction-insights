@@ -539,7 +539,9 @@ export interface CardMatchBlock {
     netAnnualLabel: string;
     rewardsAnnualLabel: string;
     feeLabel: string;
-    heldLabel?: string;
+    /** always set: "YOU OWN THIS" or "NEW CARD" — the customer should never wonder */
+    heldLabel: string;
+    held: boolean;
   };
   earnLines: { label: string; rate: string; spend: string; earned: string; capped: boolean }[];
   perks: string[];

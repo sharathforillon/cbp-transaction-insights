@@ -190,7 +190,9 @@ function cardMatchBlock(match: CardMatch, lang: Language): CardMatchBlock {
       feeLabel: best.feeAnnual > 0
         ? t(lang, 'card_fee', { amount: money(best.feeAnnual, lang) })
         : t(lang, 'card_fee_free'),
-      heldLabel: best.held ? t(lang, 'card_held_badge') : undefined,
+      // Always stated. "No badge" is not an answer to "do I have this card?"
+      heldLabel: best.held ? t(lang, 'save_owned_badge') : t(lang, 'save_new_badge'),
+      held: best.held,
     },
     earnLines: best.lines.map((l) => ({
       label: safeCategoryLabel(lang, l.label),

@@ -5,9 +5,9 @@ import {
   Plus, Repeat, Sparkles, Store, TrendingDown, TrendingUp, Clock, PieChart,
 } from 'lucide-react';
 import type {
-  AccountListBlock, Block, CardMatchBlock, ChartBlock, ChipsBlock, DeepLinkBlock, IdleCashCard,
-  InsightListBlock, InsightKind, MerchantBlock, MoveListBlock, OfferBlock, RankingBlock,
-  SavingsPlanBlock, StatBlock, TextBlock, TxnListBlock,
+  AccountListBlock, Block, CardMatchBlock, ChartBlock, ChipsBlock, CtaKind, DeepLinkBlock,
+  IdleCashCard, InsightListBlock, InsightKind, MerchantBlock, MoveListBlock, OfferBlock,
+  RankingBlock, SavingsPlanBlock, StatBlock, TextBlock, TxnListBlock,
 } from '../types';
 import { MerchantAvatar } from './MerchantAvatar';
 import { useStore } from '../state/context';
@@ -411,6 +411,46 @@ function CardMatchView({ block, animate }: { block: CardMatchBlock; animate: boo
 }
 
 
+
+/* ------------------------------ action button ------------------------------ */
+
+/**
+ * The one place an answer becomes an action. Applying is a real commitment, so
+ * the button confirms what it started and says plainly that nothing is binding
+ * yet — no silent "done" that leaves the customer guessing.
+ */
+function ActionButton({
+  label, done, kind, size = 'md', full = false,
+}: { label: string; done: string; kind: CtaKind; size?: 'sm' | 'md'; full?: boolean }) {
+  const [acted, setActed] = useState(false);
+
+  return (
+    <span className={full ? 'block' : 'inline-block'}>
+      <button
+        type="button"
+        onClick={() => setActed(true)}
+        aria-live="polite"
+        className={[
+          'inline-flex items-center justify-center gap-1.5 rounded-full transition-transform active:scale-[0.98]',
+          size === 'sm' ? 'px-3.5 py-2 text-[12px]' : 'px-4 py-2.5 text-[13px]',
+          full ? 'w-full' : '',
+          acted ? 'bg-[var(--success)] text-white' : 'bg-brand text-white',
+        ].join(' ')}
+        style={{ fontWeight: 700 }}
+      >
+        {acted && <Check size={14} strokeWidth={3} />}
+        {acted ? done : label}
+      </button>
+      {acted && kind === 'apply' && (
+        <span className="mt-1.5 block max-w-[280px] text-[11px] leading-snug text-muted">
+          A banker will pick this up and call you. Nothing is committed yet.
+        </span>
+      )}
+    </span>
+  );
+}
+
+
 /* ------------------------------ savings plan ------------------------------ */
 
 function CardSwatch({ gradient, ink, label, size = 'sm' }: {
@@ -568,23 +608,17 @@ function SavingsPlanView({ block, animate }: { block: SavingsPlanBlock; animate:
                       </span>
                     </div>
 
-                    <div className="flex items-center justify-between gap-3 px-3 py-2.5">
-                      <span className="min-w-0">
-                        <span className="block text-[13px] text-[var(--success)]" style={{ fontWeight: 800 }}>{st.netLabel}</span>
-                        <span className="mt-0.5 block text-[11px] leading-snug text-muted first-letter:uppercase">
-                          {st.coversLabel} · {st.feeLabel}
-                        </span>
+                    {/* The action sits on its own line: once tapped it grows a
+                        confirmation note, which cannot share a row without
+                        crushing the figures beside it. */}
+                    <div className="px-3 py-2.5">
+                      <span className="block text-[13px] text-[var(--success)]" style={{ fontWeight: 800 }}>{st.netLabel}</span>
+                      <span className="mt-0.5 block text-[11px] leading-snug text-muted first-letter:uppercase">
+                        {st.coversLabel} · {st.feeLabel}
                       </span>
-                      <button
-                        type="button"
-                        className={[
-                          'shrink-0 rounded-full px-3.5 py-2 text-[12px] transition-transform active:scale-[0.98]',
-                          st.held ? 'bg-brand text-white' : 'border border-brand text-brand',
-                        ].join(' ')}
-                        style={{ fontWeight: 700 }}
-                      >
-                        {st.cta}
-                      </button>
+                      <div className="mt-2.5">
+                        <ActionButton label={st.cta} done={st.ctaDone} kind={st.ctaKind} size="sm" />
+                      </div>
                     </div>
                   </li>
                 ))}
@@ -690,13 +724,9 @@ function IdleCashCardView({ card, showHead = true }: { card: IdleCashCard; showH
 
         <div className="border-t border-line px-3 py-2.5">
           <p className="text-[11px] leading-snug text-muted">{card.floatNote}</p>
-          <button
-            type="button"
-            className="mt-2 w-full rounded-full bg-brand px-3.5 py-2.5 text-[13px] text-white transition-transform active:scale-[0.99]"
-            style={{ fontWeight: 700 }}
-          >
-            {card.cta}
-          </button>
+          <span className="mt-2 block">
+            <ActionButton label={card.cta} done={card.ctaDone} kind={card.ctaKind} full />
+          </span>
         </div>
       </div>
     </div>
@@ -792,6 +822,10 @@ function MoveListView({ block, animate }: { block: MoveListBlock; animate: boole
                   <span className="shrink-0 whitespace-nowrap text-[15px] text-[var(--success)]" style={{ fontWeight: 800 }}>
                     {m.amount}
                   </span>
+                </div>
+
+                <div className="mt-2.5">
+                  <ActionButton label={m.cta} done={m.ctaDone} kind={m.ctaKind} size="sm" />
                 </div>
               </div>
             </div>

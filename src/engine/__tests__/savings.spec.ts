@@ -199,3 +199,34 @@ describe('the crisp answer states each move honestly', () => {
     expect(transportBills.currentAnnual).toBe(8.28);
   });
 });
+
+describe('every recommendation is actionable, and honest about what the action is', () => {
+  it('offers Apply on products the customer does not hold', () => {
+    const noCards = cust({ holdings: ['current_account', 'savings_account', 'debit_card'] });
+    const { blocks } = respond('How can I save more money on my spending?', INITIAL_SESSION, noCards);
+    const moves = blocks.find((b) => b.type === 'moveList');
+    expect(moves && moves.type === 'moveList' && moves.moves.every((m) => m.cta === 'Apply now' || m.cta === 'Open the account')).toBe(true);
+  });
+
+  it('never asks the customer to apply for something they already hold', () => {
+    const { blocks } = respond('How can I save more money on my spending?', INITIAL_SESSION, cust());
+    const moves = blocks.find((b) => b.type === 'moveList');
+    if (!moves || moves.type !== 'moveList') throw new Error('no move list');
+    for (const m of moves.moves) {
+      if (m.owned) {
+        expect(m.ctaKind).not.toBe('apply');
+        expect(m.cta).not.toBe('Apply now');
+      } else {
+        expect(m.ctaKind).toBe('apply');
+      }
+    }
+  });
+
+  it('the card comparison ends in an action', () => {
+    const noCards = cust({ holdings: ['current_account', 'debit_card'] });
+    const { blocks } = respond('Which card suits my spending?', INITIAL_SESSION, noCards);
+    const match = blocks.find((b) => b.type === 'cardMatch');
+    expect(match && match.type === 'cardMatch' && match.cta).toBe('Apply now');
+    expect(match && match.type === 'cardMatch' && match.ctaKind).toBe('apply');
+  });
+});

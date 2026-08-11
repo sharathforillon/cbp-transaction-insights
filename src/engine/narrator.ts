@@ -15,8 +15,9 @@
  * ==================================================================== */
 
 import type {
-  Block, CardMatch, CardMatchBlock, ChipsBlock, Insight, Interpretation, Language, MoveListBlock,
-  Offer, OfferDecision, RankingBlock, ResultObject, SavingsPlan, SavingsPlanBlock, StatBlock, TxnListBlock,
+  Block, CardMatch, CardMatchBlock, ChipsBlock, CtaKind, IdleCashCard, Insight, Interpretation,
+  Language, MoveListBlock, Offer, OfferDecision, RankingBlock, ResultObject, SavingsPlan,
+  SavingsPlanBlock, StatBlock, TxnListBlock,
 } from '../types';
 import { CUSTOMER } from './customer';
 import { money, num, pct, ratePct } from './format';
@@ -210,11 +211,13 @@ function cardMatchBlock(match: CardMatch, lang: Language): CardMatchBlock {
       months: num(match.months),
       window: match.windowLabel,
     }),
-    cta: t(lang, 'card_cta'),
+    cta: best.held ? t(lang, 'cta_make_default') : t(lang, 'cta_apply'),
+    ctaKind: (best.held ? 'activate' : 'apply') as CtaKind,
+    ctaDone: best.held ? t(lang, 'cta_defaulted') : t(lang, 'cta_applied'),
   };
 }
 
-function idleCashCard(idle: SavingsPlan['idleCash'], lang: Language) {
+function idleCashCard(idle: SavingsPlan['idleCash'], lang: Language): IdleCashCard {
   return {
     head: t(lang, 'save_idle_head'),
     totalLabel: t(lang, 'save_idle_total', { amount: money(idle.totalInterestAnnual, lang) }),
@@ -253,7 +256,11 @@ function idleCashCard(idle: SavingsPlan['idleCash'], lang: Language) {
       },
     ],
     floatNote: t(lang, 'save_idle_float_note', { amount: money(idle.float, lang) }),
-    cta: t(lang, 'grow_action'),
+    // Holding the account means the action is moving money; not holding it
+    // means opening one. Never ask someone to apply for what they already have.
+    cta: idle.alreadyHeld ? t(lang, 'cta_move_money') : t(lang, 'cta_open_account'),
+    ctaKind: idle.alreadyHeld ? 'move' : 'apply',
+    ctaDone: idle.alreadyHeld ? t(lang, 'cta_moved') : t(lang, 'cta_opened'),
   };
 }
 
@@ -282,6 +289,13 @@ function moveListBlock(plan: SavingsPlan, lang: Language): MoveListBlock {
       ink: m.ink,
       ownedLabel: m.alreadyHeld ? t(lang, 'move_owned') : t(lang, 'move_new'),
       owned: m.alreadyHeld,
+      cta: m.alreadyHeld
+        ? t(lang, m.kind === 'deposit' ? 'cta_move_money' : 'cta_make_default')
+        : t(lang, m.kind === 'deposit' ? 'cta_open_account' : 'cta_apply'),
+      ctaKind: (m.alreadyHeld ? (m.kind === 'deposit' ? 'move' : 'activate') : 'apply') as CtaKind,
+      ctaDone: m.alreadyHeld
+        ? t(lang, m.kind === 'deposit' ? 'cta_moved' : 'cta_defaulted')
+        : t(lang, 'cta_applied'),
     })),
     note: plan.topMovesOwned > 0
       ? t(lang, 'moves_note_owned', { count: num(plan.topMovesOwned) })
@@ -323,7 +337,9 @@ function savingsPlanBlock(plan: SavingsPlan, lang: Language): SavingsPlanBlock {
         : t(lang, 'save_step_free'),
       held: st.alreadyHeld,
       heldLabel: st.alreadyHeld ? t(lang, 'save_owned_badge') : t(lang, 'save_new_badge'),
-      cta: st.alreadyHeld ? t(lang, 'save_step_cta_held') : t(lang, 'save_step_cta_new'),
+      cta: st.alreadyHeld ? t(lang, 'cta_make_default') : t(lang, 'cta_apply'),
+      ctaKind: (st.alreadyHeld ? 'activate' : 'apply') as CtaKind,
+      ctaDone: st.alreadyHeld ? t(lang, 'cta_defaulted') : t(lang, 'cta_applied'),
     })),
     ownedHead: t(lang, 'save_owned_head'),
     newHead: t(lang, 'save_new_head'),

@@ -545,7 +545,12 @@ export interface CardMatchBlock {
   excluded: { name: string; reason: string }[];
   footnote: string;
   cta: string;
+  ctaKind: CtaKind;
+  ctaDone: string;
 }
+
+/** What tapping the button actually starts. */
+export type CtaKind = 'apply' | 'activate' | 'move';
 
 export interface IdleCashCard {
   head: string;
@@ -559,6 +564,8 @@ export interface IdleCashCard {
   lines: { label: string; earns: string }[];
   floatNote: string;
   cta: string;
+  ctaKind: CtaKind;
+  ctaDone: string;
 }
 
 /** The same card, offered on its own when the customer asks about savings. */
@@ -580,6 +587,9 @@ export interface MoveListBlock {
     ink: 'light' | 'dark';
     ownedLabel: string;
     owned: boolean;
+    cta: string;
+    ctaKind: CtaKind;
+    ctaDone: string;
   }[];
   note: string;
 }
@@ -622,6 +632,8 @@ export interface SavingsPlanBlock {
     held: boolean;
     heldLabel?: string;
     cta: string;
+    ctaKind: CtaKind;
+    ctaDone: string;
   }[];
   unavailable: { name: string; reason: string }[];
   driftHead?: string;

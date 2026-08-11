@@ -107,6 +107,25 @@ function AssistantMessage({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [instant]);
 
+  // Browsers throttle timers to a crawl in background tabs, which leaves a
+  // half-written answer frozen mid-sentence. Coming back to the tab finishes it.
+  useEffect(() => {
+    if (instant) return;
+    const onVisible = () => {
+      if (document.visibilityState !== 'visible') return;
+      timers.current.forEach((t) => window.clearTimeout(t));
+      timers.current = [];
+      setStreamed(Object.fromEntries(
+        blocks.map((b, i) => [i, b.type === 'text' ? b.text : '']),
+      ));
+      setRevealed(blocks.length);
+      done.current();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [instant]);
+
   const press = useRef<number | null>(null);
   const start = () => {
     press.current = window.setTimeout(onLongPress, 550);

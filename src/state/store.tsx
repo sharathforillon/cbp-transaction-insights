@@ -57,9 +57,31 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     timers.current.push(id);
   }, [instant]);
 
+  /**
+   * Typing "refresh" starts the conversation over without touching the app.
+   * Useful mid-demo: it clears the thread, the surfaced-insight memory and the
+   * offer budget, and leaves you on the greeting rather than the home screen.
+   */
+  const RESTART_WORDS = /^(refresh|restart|reset|start over|clear chat)$/i;
+
+  const restartChat = useCallback(() => {
+    clearTimers();
+    clearPersisted();
+    setMessages([]);
+    setTraces({});
+    setSession(INITIAL_SESSION);
+    setTyping(false);
+    setComposer('');
+    setHasHistory(false);
+    lastSeed.current = null;
+    setTraceOpen(null);
+    setSheetOpen(true);
+  }, []);
+
   const send = useCallback((utterance: string) => {
     const text = utterance.trim();
     if (!text) return;
+    if (RESTART_WORDS.test(text)) { restartChat(); return; }
     lastSeed.current = null;
     setComposer('');
     setHasHistory(true);
@@ -67,7 +89,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const turn = respond(text, session, customer);
     setSession(turn.session);
     pushAssistant(turn.blocks, turn.trace, turn.trace.language);
-  }, [session, customer, pushAssistant]);
+  }, [session, customer, pushAssistant, restartChat]);
 
   const typeAndSend = useCallback((utterance: string) => {
     setSheetOpen(true);
@@ -178,6 +200,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     toggleHolding: (h) => setHoldings((list) => (list.includes(h) ? list.filter((x) => x !== h) : [...list, h])),
     setEligibilityFlag: (k, v) => setEligibility((e) => ({ ...e, [k]: v })),
     reset,
+    restartChat,
     typeAndSend,
     flashInsights,
   };

@@ -55,6 +55,8 @@ export interface Store {
   toggleHolding: (h: Holding) => void;
   setEligibilityFlag: (k: keyof Eligibility, v: boolean) => void;
   reset: () => void;
+  /** clears the thread and returns to the greeting, without leaving the chat */
+  restartChat: () => void;
   typeAndSend: (utterance: string) => void;
   flashInsights: () => void;
 }

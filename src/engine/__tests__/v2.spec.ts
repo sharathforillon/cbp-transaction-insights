@@ -4,6 +4,7 @@ import { INITIAL_SESSION, respond } from '../index';
 import { makeCustomer } from '../customer';
 import { detectRecurring, overlappingServices } from '../recurrence';
 import { buildMetrics } from '../metrics';
+import { collectInsights } from '../insights';
 
 const cust = () => makeCustomer();
 const CARDS = new Set([
@@ -270,5 +271,54 @@ describe('subscriptions live inside spending', () => {
     const { blocks } = respond('How much did I spend on bills this month?', INITIAL_SESSION, cust());
     const chips = blocks.find((b) => b.type === 'chips');
     expect(chips && chips.type === 'chips' && chips.chips).toContain('Analyse my subscriptions');
+  });
+});
+
+describe('every insight can say itself in one specific line', () => {
+  it('worth-a-look carries a merchant and a number, not a category label', () => {
+    const { trace, blocks } = respond('Morning briefing', INITIAL_SESSION, cust());
+    const look = trace.result.briefing?.worthALook;
+    expect(look).toBeDefined();
+    // the generic title is not what the row shows
+    expect(look!.short).not.toBe(look!.title);
+    expect(look!.short).toMatch(/\d/);
+
+    const card = blocks.find((b) => b.type === 'briefingCard');
+    if (!card || card.type !== 'briefingCard') throw new Error('no briefing card');
+    const row = card.rows[2];
+    expect(row.sub).toBe(look!.short);
+    expect(row.value).toMatch(/AED/);
+  });
+
+  it('holds for every rule, not just the one that happens to surface', () => {
+    for (const mk of ['2026-08', '2026-07', '2026-06']) {
+      for (const insight of collectInsights(mk)) {
+        expect(insight.short.length).toBeGreaterThan(0);
+        expect(insight.short.length).toBeLessThan(70);
+      }
+    }
+  });
+
+  it('the briefing does not send people to subscriptions', () => {
+    const { blocks } = respond('Morning briefing', INITIAL_SESSION, cust());
+    const chips = blocks.find((b) => b.type === 'chips');
+    expect(chips && chips.type === 'chips' && chips.chips).not.toContain('Analyse my subscriptions');
+  });
+});
+
+describe('anything naming a merchant carries its mark', () => {
+  it('the decomposition drivers do', () => {
+    const { blocks } = respond('Why was July so expensive?', INITIAL_SESSION, cust());
+    const ranking = blocks.find((b) => b.type === 'ranking');
+    if (!ranking || ranking.type !== 'ranking') throw new Error('no drivers');
+    expect(ranking.rows.every((r) => Boolean(r.merchantKey))).toBe(true);
+  });
+
+  it('so do the briefing and the subscription rows', () => {
+    const subs = respond('Analyse my subscriptions', INITIAL_SESSION, cust()).blocks
+      .find((b) => b.type === 'subscriptionList');
+    if (!subs || subs.type !== 'subscriptionList') throw new Error('no subs');
+    expect(subs.allRows.every((r) => Boolean(r.merchantKey))).toBe(true);
+    expect(subs.findings.every((f) => f.items.every((i) => Boolean(i.merchantKey)))).toBe(true);
   });
 });

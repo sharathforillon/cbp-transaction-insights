@@ -169,6 +169,8 @@ export interface Driver {
   label: string;
   value: number;
   sharePct: number;
+  /** the merchant behind the cluster, so it can carry its mark */
+  merchantKey?: string;
   /** ids of the ledger rows this driver aggregates — the audit trail */
   txnIds: string[];
 }
@@ -488,6 +490,8 @@ export interface Insight {
   kind: InsightKind;
   title: string;
   body: string;
+  /** one specific line, for places with room for a row and not a paragraph */
+  short: string;
   /** deterministic ranking score — higher surfaces first */
   score: number;
   amount?: number;

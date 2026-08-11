@@ -46,8 +46,8 @@ function candidates(i: Interpretation, res: ResultObject, lang: Language): strin
     // The briefing is a doorway: every chip opens the thing it just mentioned.
     case 'briefing':
       push(t(lang, 'chip_alerts'));
-      push(t(lang, 'chip_subs'));
       push(t(lang, 'chip_where'));
+      push(t(lang, 'chip_save'));
       break;
 
 

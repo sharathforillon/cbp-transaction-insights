@@ -624,7 +624,11 @@ export function narrate(
         push({
           type: 'ranking',
           rows: res.drivers.map((d) => ({
-            label: d.label, value: money(d.value, lang), sharePct: d.sharePct, count: pct(d.sharePct),
+            label: d.label,
+            value: money(d.value, lang),
+            sharePct: d.sharePct,
+            count: pct(d.sharePct),
+            merchantKey: d.merchantKey,
           })),
         });
       }
@@ -758,8 +762,10 @@ export function narrate(
           },
           {
             label: t(lang, 'brief_row_look'),
-            value: '',
-            sub: b.worthALook ? b.worthALook.title : t(lang, 'brief_none'),
+            // The specific line, with its number — a title alone tells the
+            // customer nothing they can act on.
+            value: b.worthALook?.amount !== undefined ? money(b.worthALook.amount, lang) : '',
+            sub: b.worthALook ? b.worthALook.short : t(lang, 'brief_none'),
           },
         ],
       });

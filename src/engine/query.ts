@@ -436,6 +436,7 @@ export function decomposition(i: Interpretation): ResultObject {
       : `${group[0].merchant} — ${formatDay(group[0].date)}`,
     value,
     sharePct: res.total ? r2((value / res.total) * 100) : 0,
+    merchantKey: group[0].merchantKey,
     txnIds: group.map((t) => t.id),
   }));
 

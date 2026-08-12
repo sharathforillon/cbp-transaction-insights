@@ -80,37 +80,8 @@ describe('design law 1: one answer, one idea', () => {
     expect(alerts.rows.every((r) => r.actions.length === 2)).toBe(true);
   });
 
-  it('subscriptions lead with findings, not a nine-row inventory', () => {
-    const subs = respond('Analyse my subscriptions', INITIAL_SESSION, cust()).blocks
-      .find((b) => b.type === 'subscriptionList');
-    if (!subs || subs.type !== 'subscriptionList') throw new Error('no subscription list');
-    expect(subs.findings.length).toBeGreaterThan(0);
-    expect(subs.findings.length).toBeLessThanOrEqual(2);
-    expect(subs.moreLabel).toBeTruthy();
-  });
 
-  it('states a price rise once, on the subscription it belongs to', () => {
-    const subs = respond('Analyse my subscriptions', INITIAL_SESSION, cust()).blocks
-      .find((b) => b.type === 'subscriptionList');
-    if (!subs || subs.type !== 'subscriptionList') throw new Error('no subscription list');
-    // Netflix must not appear as a finding *and* a row
-    expect(subs.findings.some((f) => f.title.includes('Netflix'))).toBe(false);
-    const netflix = subs.allRows.find((r) => r.title === 'Netflix');
-    expect(netflix?.sub).toContain('41%');
-  });
 
-  it('never offers an action the bank cannot actually perform', () => {
-    const subs = respond('Analyse my subscriptions', INITIAL_SESSION, cust()).blocks
-      .find((b) => b.type === 'subscriptionList');
-    if (!subs || subs.type !== 'subscriptionList') throw new Error('no subscription list');
-    const actions = subs.findings.flatMap((f) => f.actions);
-    // a bank cannot cancel someone's Netflix, so it must not offer to
-    expect(actions).not.toContain('Cancel');
-    expect(actions).not.toContain('Pause');
-    expect(actions.every((a) => a === 'See the payments' || a === 'Tell me if it rises again')).toBe(true);
-    // and it says plainly where the limit is
-    expect(subs.note).toContain('with the provider');
-  });
 
   it('the score card shows exactly two drivers', () => {
     const card = respond('How am I doing?', INITIAL_SESSION, cust()).blocks
@@ -318,23 +289,11 @@ describe('anything naming a merchant carries its mark', () => {
     const subs = respond('Analyse my subscriptions', INITIAL_SESSION, cust()).blocks
       .find((b) => b.type === 'subscriptionList');
     if (!subs || subs.type !== 'subscriptionList') throw new Error('no subs');
-    expect(subs.allRows.every((r) => Boolean(r.merchantKey))).toBe(true);
-    expect(subs.findings.every((f) => f.items.every((i) => Boolean(i.merchantKey)))).toBe(true);
+    expect(subs.rows.every((r) => Boolean(r.merchantKey))).toBe(true);
   });
 });
 
 describe('a finding has to say something the customer did not know', () => {
-  it('the overlap states what dropping one is worth, not that it bills monthly', () => {
-    const subs = respond('Analyse my subscriptions', INITIAL_SESSION, cust()).blocks
-      .find((b) => b.type === 'subscriptionList');
-    if (!subs || subs.type !== 'subscriptionList') throw new Error('no subs');
-    const overlap = subs.findings[0];
-
-    // "they bill you every month" is true of every subscription and so is worthless
-    expect(overlap.detail).not.toMatch(/bill you every month/i);
-    // it must carry the saving, and the annual figure is the one that lands
-    expect(overlap.detail).toContain('AED 239.88');
-  });
 
   it('prices the saving at the cheaper of the pair, not the pair', () => {
     const overlap = overlappingServices()[0];
@@ -390,5 +349,43 @@ describe('spending patterns can be asked for, not only volunteered', () => {
       expect(blocks.filter((b) => b.type === 'text' && b.tone !== 'muted').length).toBe(1);
       expect(blocks.filter((b) => CARDS.has(b.type)).length).toBe(1);
     }
+  });
+});
+
+describe('the subscriptions answer is a list, not a montage', () => {
+  it('shows each subscription exactly once', () => {
+    const { blocks } = respond('Analyse my subscriptions', INITIAL_SESSION, cust());
+    const list = blocks.find((b) => b.type === 'subscriptionList');
+    if (!list || list.type !== 'subscriptionList') throw new Error('no list');
+    const names = list.rows.map((r) => r.title);
+    expect(new Set(names).size).toBe(names.length);
+    // three rows, the rest behind "Show all"
+    expect(list.rows).toHaveLength(3);
+    expect(list.moreLabel).toBe('Show all 7');
+  });
+
+  it('carries no call to action the bank cannot honour', () => {
+    const { blocks } = respond('Analyse my subscriptions', INITIAL_SESSION, cust());
+    const list = blocks.find((b) => b.type === 'subscriptionList');
+    if (!list || list.type !== 'subscriptionList') throw new Error('no list');
+    // the rows are inert: a mark, a name, an amount — no buttons
+    const rows = JSON.stringify(list.rows);
+    for (const dead of ['See the payments', 'Pause', 'Cancel', 'Tell me if it rises again']) {
+      expect(rows).not.toContain(dead);
+    }
+    // the only interactive thing left is "Show all"
+    expect(list.moreLabel).toBeTruthy();
+    // and the note explains the limit rather than offering to act on it
+    expect(list.note).toContain('with the provider');
+  });
+
+  it('keeps the overlap as a clause in the sentence, not a second card', () => {
+    const { blocks } = respond('Analyse my subscriptions', INITIAL_SESSION, cust());
+    const lead = blocks.find((b) => b.type === 'text');
+    if (!lead || lead.type !== 'text') throw new Error('no lead');
+    expect(lead.text).toContain('AED 472.97');
+    expect(lead.text).toContain('AED 239.88');
+    // exactly one card in the turn
+    expect(blocks.filter((b) => CARDS.has(b.type))).toHaveLength(1);
   });
 });

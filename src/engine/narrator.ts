@@ -826,33 +826,24 @@ export function narrate(
 
     case 'subscriptions': {
       const v = res.subscriptionsView!;
-      push(text(t(lang, v.findings.length > 0 ? 'lead_subs' : 'lead_subs_clean', {
-        amount: money(v.monthlyTotal, lang), count: num(v.count),
-      })));
+      const overlap = v.findings[0];
+      // The overlap is worth one clause, not a card of its own — a card meant
+      // the same two merchants appeared twice on the same screen.
+      push(text(overlap
+        ? t(lang, 'lead_subs_overlap', {
+          amount: money(v.monthlyTotal, lang),
+          count: num(v.count),
+          service: overlap.service ?? '',
+          saving: money(overlap.savingAnnual ?? 0, lang),
+        })
+        : t(lang, 'lead_subs', { amount: money(v.monthlyTotal, lang), count: num(v.count) })));
+
       push({
         type: 'subscriptionList',
-        findings: v.findings.map((f) => ({
-          id: f.id,
-          title: f.kind === 'overlap'
-            ? t(lang, 'subs_overlap_title', { service: f.service ?? '' })
-            : t(lang, 'subs_rise_title', { merchant: f.items[0]?.merchant ?? '' }),
-          detail: f.kind === 'overlap'
-            ? t(lang, 'subs_overlap_detail', { saving: money(f.savingAnnual ?? 0, lang) })
-            : t(lang, 'subs_rise_since', { delta: pct(f.increasePct ?? 0) }),
-          value: money(f.monthlyAmount, lang),
-          wasValue: f.previousAmount !== undefined ? money(f.previousAmount, lang) : undefined,
-          items: f.items.map((x) => ({
-            id: x.merchantKey, merchantKey: x.merchantKey, title: x.merchant, value: money(x.amount, lang),
-          })),
-          // Only what a bank can genuinely do. Cancelling Netflix is not one
-          // of those things, and offering it would be a lie with a button on it.
-          actions: [f.kind === 'priceRise' ? t(lang, 'subs_alert') : t(lang, 'subs_see_payments')],
-        })),
-        allRows: v.all.map((x) => ({
+        rows: v.all.slice(0, 3).map((x) => ({
           id: x.merchantKey,
           merchantKey: x.merchantKey,
           title: x.merchant,
-          // The rise is stated where the subscription lives, once.
           sub: x.increasePct !== undefined
             ? t(lang, 'subs_rise_row', {
               delta: pct(x.increasePct),
@@ -861,7 +852,7 @@ export function narrate(
             : undefined,
           value: money(x.amount, lang),
         })),
-        moreLabel: t(lang, 'show_all', { count: num(v.count) }),
+        moreLabel: v.all.length > 3 ? t(lang, 'show_all', { count: num(v.count) }) : undefined,
         note: t(lang, 'subs_note'),
       });
       break;

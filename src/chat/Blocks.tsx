@@ -1000,68 +1000,24 @@ function AlertListView({ block }: { block: AlertListBlock }) {
 
 function SubscriptionListView({ block }: { block: SubscriptionListBlock }) {
   const [showAll, setShowAll] = useState(false);
+  const rows = showAll ? block.rows : block.rows.slice(0, 3);
 
   return (
     <ListCard>
-      {block.findings.map((f) => (
-        <li key={f.id} className="px-3.5 py-3">
-          {/* The marks carry the finding: two music logos side by side say
-              "you pay for this twice" before a word is read. */}
-          <div className="flex items-center gap-3">
-            <span className="flex shrink-0 items-center">
-              {f.items.slice(0, 3).map((it, idx) => (
-                <span key={it.id} className={idx > 0 ? '-ms-2.5' : ''} style={{ zIndex: 3 - idx }}>
-                  <span className="block rounded-full ring-2 ring-[var(--card)]">
-                    <MerchantAvatar merchantKey={it.merchantKey ?? it.id} size={34} />
-                  </span>
-                </span>
-              ))}
-            </span>
+      {rows.map((r) => <li key={r.id}><ListRow row={r} /></li>)}
 
-            <span className="min-w-0 flex-1">
-              <span className="block text-[14px] leading-snug text-ink" style={{ fontWeight: 700 }}>
-                {f.title}
-              </span>
-              <span className="mt-0.5 block text-[12px] leading-snug text-muted">{f.detail}</span>
-            </span>
-
-            <span className="flex shrink-0 flex-col items-end">
-              <span className="whitespace-nowrap text-[15px] text-navy" style={{ fontWeight: 800 }}>{f.value}</span>
-              {f.wasValue && (
-                <span className="mt-0.5 whitespace-nowrap text-[11px] text-muted line-through">{f.wasValue}</span>
-              )}
-            </span>
-          </div>
-
-          <div className="mt-2.5 flex gap-2 ps-[46px]">
-            {f.actions.map((a) => (
-              <button
-                key={a}
-                type="button"
-                className="rounded-full border border-line px-3 py-1.5 text-[12px] text-brand transition-colors hover:border-brand hover:bg-[var(--tint)]"
-                style={{ fontWeight: 700 }}
-              >
-                {a}
-              </button>
-            ))}
-          </div>
+      {!showAll && block.moreLabel && (
+        <li>
+          <button
+            type="button"
+            onClick={() => setShowAll(true)}
+            className="w-full px-3.5 py-2.5 text-start text-[13px] text-brand transition-colors hover:bg-appbg"
+            style={{ fontWeight: 700 }}
+          >
+            {block.moreLabel}
+          </button>
         </li>
-      ))}
-
-      {showAll
-        ? block.allRows.map((r) => <li key={r.id}><ListRow row={r} /></li>)
-        : block.moreLabel && (
-          <li>
-            <button
-              type="button"
-              onClick={() => setShowAll(true)}
-              className="w-full px-3.5 py-2.5 text-start text-[13px] text-brand transition-colors hover:bg-appbg"
-              style={{ fontWeight: 700 }}
-            >
-              {block.moreLabel}
-            </button>
-          </li>
-        )}
+      )}
 
       {block.note && (
         <li className="px-3.5 py-2.5">

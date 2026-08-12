@@ -766,17 +766,7 @@ export interface AlertListBlock {
 
 export interface SubscriptionListBlock {
   type: 'subscriptionList';
-  findings: {
-    id: string;
-    title: string;
-    detail: string;
-    value: string;
-    /** shown struck through beside the new price, when there is one */
-    wasValue?: string;
-    items: Row[];
-    actions: string[];
-  }[];
-  allRows: Row[];
+  rows: Row[];
   moreLabel?: string;
   /** what the bank can and cannot actually do about a subscription */
   note?: string;

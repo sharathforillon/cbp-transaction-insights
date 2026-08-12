@@ -236,6 +236,11 @@ const SIGNALS: Signal[] = [
   // subscriptions
   { intent: 'subscriptions', weight: 0.95, name: 'subs', test: /subscriptions?|recurring (?:charges?|payments?)|what am i subscribed|analyse my subs|analyze my subs|اشتراكات|सब्सक्रिप्शन/ },
 
+  // spending patterns — concentration, payday timing, rising streaks
+  { intent: 'patterns', weight: 0.95, name: 'concentration', test: /concentrat|few (?:places|merchants)|most of my spending go|top (?:3|three) merchants|spread out|تركّز|कहाँ केंद्रित/ },
+  { intent: 'patterns', weight: 0.95, name: 'timing_pattern', test: /when do i spend|after (?:my )?(?:salary|payday)|payday|pay day|spending timing|start of the month|توقيت الإنفاق|कब खर्च/ },
+  { intent: 'patterns', weight: 0.95, name: 'streak_pattern', test: /creeping up|creep up|rising|going up over|which category is growing|drift|streak|أي فئة ترتفع|कौन सी श्रेणी बढ़/ },
+
   // health score
   { intent: 'healthScore', weight: 0.95, name: 'health', test: /how am i doing|financial health|health score|am i doing (?:well|ok|alright)|rate my finances|كيف حالي ماليا|मेरी वित्तीय सेहत/ },
 
@@ -409,6 +414,14 @@ export function interpret(raw: string, session?: SessionState): Interpretation {
 
   if (best === 'saveMoney' && !category && /\bdining\b|\brestaurants?\b|\beating out\b/.test(text)) {
     entities.category = 'Dining';
+  }
+
+  if (best === 'patterns') {
+    entities.patternKind = /when do i spend|salary|payday|pay day|timing|توقيت|कब खर्च/.test(text)
+      ? 'timing'
+      : /creep|rising|growing|drift|streak|ترتفع|बढ़/.test(text)
+        ? 'streak'
+        : 'concentration';
   }
 
   if (best === 'briefing') {

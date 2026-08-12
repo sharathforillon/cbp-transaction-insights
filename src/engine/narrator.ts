@@ -867,6 +867,41 @@ export function narrate(
       break;
     }
 
+    case 'patterns': {
+      const p = res.pattern;
+      if (!p) { push(text(t(lang, 'lead_streak_none'))); break; }
+
+      if (p.kind === 'concentration') {
+        const names = (p.merchants ?? []).map((x) => x.merchant).join(', ');
+        push(text(t(lang, p.notable ? 'lead_conc_notable' : 'lead_conc_spread', {
+          merchants: names, share: pct(p.sharePct ?? 0), period: monthLabelFor(p.monthLabel, lang),
+        })));
+        push(rankingBlock(res, lang, 3));
+      } else if (p.kind === 'timing') {
+        push(text(t(lang, p.notable ? 'lead_timing_notable' : 'lead_timing_even', {
+          share: pct(p.sharePct ?? 0),
+          period: monthLabelFor(p.monthLabel, lang),
+          days: num(p.windowDays ?? 0),
+        })));
+        push({
+          type: 'stat',
+          amount: money(p.nearTotal ?? 0, lang),
+          label: t(lang, 'stat_label_all', { period: monthLabelFor(p.monthLabel, lang) }),
+          comparisonLabel: pct(p.sharePct ?? 0),
+          comparisonDirection: 'flat',
+        });
+      } else {
+        push(text(t(lang, 'lead_streak', {
+          category: safeCategoryLabel(lang, p.category ?? ''),
+          months: num(3),
+          from: money(p.from ?? 0, lang),
+          to: money(p.to ?? 0, lang),
+        })));
+        push(chartBlock(res, lang));
+      }
+      break;
+    }
+
     case 'healthScore': {
       const h = res.health!;
       push(text(t(lang, 'lead_health', { headline: h.headline, score: num(h.score) })));

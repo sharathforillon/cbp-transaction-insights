@@ -108,6 +108,7 @@ export type Intent =
   | 'briefing'
   | 'spendingAlerts'
   | 'subscriptions'
+  | 'patterns'
   | 'healthScore'
   | 'personality'
   | 'cardAdvice'
@@ -151,6 +152,8 @@ export interface Entities {
   namedFinding?: InsightKind;
   /** briefing cadence */
   cadence?: 'day' | 'week';
+  /** which spending pattern the customer asked about */
+  patternKind?: 'concentration' | 'timing' | 'streak';
 }
 
 export interface Interpretation {
@@ -231,6 +234,7 @@ export interface ResultObject {
   filteredAsSeen?: string[];
   briefing?: Briefing;
   subscriptionsView?: SubscriptionsView;
+  pattern?: PatternView;
   health?: HealthView;
   personality?: PersonalityView;
   savingsPlan?: SavingsPlan;
@@ -426,6 +430,27 @@ export interface SavingsPlan {
 }
 
 /* ------------------------- briefing, bills, subs, health ------------------------- */
+
+/**
+ * A pattern the customer asked about directly. The threshold decides whether
+ * we volunteer it; a question always gets the measurement, above or below.
+ */
+export interface PatternView {
+  kind: 'concentration' | 'timing' | 'streak';
+  monthKey: string;
+  monthLabel: string;
+  /** true when it also clears the bar to be an unprompted insight */
+  notable: boolean;
+  sharePct?: number;
+  merchants?: { merchant: string; merchantKey: string; amount: number; sharePct: number; count: number }[];
+  windowDays?: number;
+  nearTotal?: number;
+  category?: Category;
+  series?: SeriesPoint[];
+  from?: number;
+  to?: number;
+  growthPct?: number;
+}
 
 export interface Briefing {
   cadence: 'day' | 'week';

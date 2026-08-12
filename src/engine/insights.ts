@@ -42,80 +42,158 @@ const CATEGORIES_FOR_RULES: Category[] = [
 
 /* --------------------------------- rules --------------------------------- */
 
-function concentration(mk: string): Insight | null {
+/* ------------------------------ measurements ------------------------------ */
+/*
+ * Each pattern is measured once, here. The rule below decides whether the
+ * measurement is worth volunteering; a direct question reads the same
+ * measurement and always gets an answer, threshold or not.
+ */
+
+export interface ConcentrationMeasure {
+  merchants: { merchant: string; merchantKey: string; amount: number; sharePct: number; count: number }[];
+  topTotal: number;
+  sharePct: number;
+  monthTotal: number;
+}
+
+export function measureConcentration(mk: string): ConcentrationMeasure | null {
   const rows = inMonth(mk);
   const total = sum(rows);
   if (!total) return null;
-  const byMerchant = new Map<string, number>();
-  for (const t of rows) byMerchant.set(t.merchant, (byMerchant.get(t.merchant) ?? 0) + t.amount);
-  const top = [...byMerchant.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3);
-  const share = r2((top.reduce((a, b) => a + b[1], 0) / total) * 100);
-  if (share < THRESHOLDS.concentrationSharePct) return null;
+
+  const byMerchant = new Map<string, { amount: number; key: string; count: number }>();
+  for (const t of rows) {
+    const cur = byMerchant.get(t.merchant) ?? { amount: 0, key: t.merchantKey, count: 0 };
+    cur.amount += t.amount;
+    cur.count += 1;
+    byMerchant.set(t.merchant, cur);
+  }
+  const top = [...byMerchant.entries()]
+    .sort((a, b) => b[1].amount - a[1].amount)
+    .slice(0, 3)
+    .map(([merchant, v]) => ({
+      merchant,
+      merchantKey: v.key,
+      amount: r2(v.amount),
+      sharePct: r2((v.amount / total) * 100),
+      count: v.count,
+    }));
+  const topTotal = r2(top.reduce((a, b) => a + b.amount, 0));
+
+  return { merchants: top, topTotal, sharePct: r2((topTotal / total) * 100), monthTotal: total };
+}
+
+function concentration(mk: string): Insight | null {
+  const m = measureConcentration(mk);
+  if (!m || m.sharePct < THRESHOLDS.concentrationSharePct) return null;
+  const names = m.merchants.map((x) => x.merchant).join(', ');
   return {
     id: `${mk}-concentration`,
     kind: 'concentration',
     title: 'Three places take most of it',
-    short: `${top.map((t) => t[0]).join(', ')} — ${pct(share)} of the month`,
-    body: `${top.map((t) => t[0]).join(', ')} account for ${pct(share)} of your ${monthLabel(mk)} spending — ${money(r2(top.reduce((a, b) => a + b[1], 0)))} in total.`,
-    score: r2(50 + share / 2),
-    amount: r2(top.reduce((a, b) => a + b[1], 0)),
+    short: `${names} — ${pct(m.sharePct)} of the month`,
+    body: `${names} account for ${pct(m.sharePct)} of your ${monthLabel(mk)} spending — ${money(m.topTotal)} in total.`,
+    score: r2(50 + m.sharePct / 2),
+    amount: m.topTotal,
     period: mk,
-    txnIds: rows.filter((t) => top.some(([n]) => n === t.merchant)).map((t) => t.id),
+    txnIds: inMonth(mk).filter((t) => m.merchants.some((x) => x.merchant === t.merchant)).map((t) => t.id),
     followUps: ['Show those transactions', 'Where did my money go this month?'],
   };
 }
 
-function timing(mk: string): Insight | null {
+export interface TimingMeasure {
+  salaryDate: string;
+  windowEnd: string;
+  windowDays: number;
+  nearTotal: number;
+  monthTotal: number;
+  sharePct: number;
+}
+
+export function measureTiming(mk: string): TimingMeasure | null {
   const salary = INCOME.find((t) => t.date.startsWith(mk));
   if (!salary) return null;
   const rows = inMonth(mk);
   const total = sum(rows);
   if (!total) return null;
-  const windowEnd = new Date(salary.date + 'T00:00:00Z');
-  windowEnd.setUTCDate(windowEnd.getUTCDate() + THRESHOLDS.timingWindowDays);
-  const end = windowEnd.toISOString().slice(0, 10);
-  const near = rows.filter((t) => t.date >= salary.date && t.date <= end);
-  const share = r2((sum(near) / total) * 100);
-  if (share < THRESHOLDS.timingSharePct) return null;
+
+  const end = new Date(salary.date + 'T00:00:00Z');
+  end.setUTCDate(end.getUTCDate() + THRESHOLDS.timingWindowDays);
+  const windowEnd = end.toISOString().slice(0, 10);
+  const near = rows.filter((t) => t.date >= salary.date && t.date <= windowEnd);
+
+  return {
+    salaryDate: salary.date,
+    windowEnd,
+    windowDays: THRESHOLDS.timingWindowDays,
+    nearTotal: sum(near),
+    monthTotal: total,
+    sharePct: r2((sum(near) / total) * 100),
+  };
+}
+
+function timing(mk: string): Insight | null {
+  const m = measureTiming(mk);
+  if (!m || m.sharePct < THRESHOLDS.timingSharePct) return null;
   return {
     id: `${mk}-timing`,
     kind: 'timing',
     title: 'Most of it goes in the first five days',
-    short: `${pct(share)} within ${THRESHOLDS.timingWindowDays} days of payday`,
-    body: `${pct(share)} of your ${monthLabel(mk)} spending — ${money(sum(near))} — landed within ${THRESHOLDS.timingWindowDays} days of your salary.`,
-    score: r2(45 + share / 3),
-    amount: sum(near),
+    short: `${pct(m.sharePct)} within ${m.windowDays} days of payday`,
+    body: `${pct(m.sharePct)} of your ${monthLabel(mk)} spending — ${money(m.nearTotal)} — landed within ${m.windowDays} days of your salary.`,
+    score: r2(45 + m.sharePct / 3),
+    amount: m.nearTotal,
     period: mk,
-    txnIds: near.map((t) => t.id),
+    txnIds: inMonth(mk).filter((t) => t.date >= m.salaryDate && t.date <= m.windowEnd).map((t) => t.id),
     followUps: ['Show those transactions', 'Compare this month with last month'],
   };
 }
 
-function streak(mk: string): Insight | null {
-  let best: { category: Category; months: number; from: number; to: number } | null = null;
+export interface StreakMeasure {
+  category: Category;
+  months: number;
+  series: { label: string; value: number }[];
+  from: number;
+  to: number;
+  growthPct: number;
+}
+
+export function measureStreak(mk: string): StreakMeasure | null {
+  let best: StreakMeasure | null = null;
   for (const c of CATEGORIES_FOR_RULES) {
     const keys = [addMonths(mk, -3), addMonths(mk, -2), addMonths(mk, -1)];
     const vals = keys.map((k) => sum(inMonth(k, c)));
     const rising = vals.every((v, idx) => idx === 0 || v > vals[idx - 1]);
-    if (rising && vals[0] > 0) {
-      const growth = (vals[2] - vals[0]) / vals[0];
-      if (!best || growth > (best.to - best.from) / best.from) {
-        best = { category: c, months: THRESHOLDS.streakMonths, from: vals[0], to: vals[2] };
-      }
+    if (!rising || vals[0] <= 0) continue;
+    const growthPct = r2(((vals[2] - vals[0]) / vals[0]) * 100);
+    if (!best || growthPct > best.growthPct) {
+      best = {
+        category: c,
+        months: THRESHOLDS.streakMonths,
+        series: keys.map((k, idx) => ({ label: shortMonthLabel(k), value: vals[idx] })),
+        from: vals[0],
+        to: vals[2],
+        growthPct,
+      };
     }
   }
-  if (!best) return null;
+  return best;
+}
+
+function streak(mk: string): Insight | null {
+  const m = measureStreak(mk);
+  if (!m) return null;
   return {
-    id: `${mk}-streak-${best.category}`,
+    id: `${mk}-streak-${m.category}`,
     kind: 'streak',
-    title: `${best.category} has risen ${best.months} months running`,
-    short: `${best.category}, ${money(r2(best.from))} to ${money(r2(best.to))} over ${best.months} months`,
-    body: `${best.category} went from ${money(r2(best.from))} to ${money(r2(best.to))} over the last ${best.months} months.`,
-    score: r2(55 + best.months * 4),
-    amount: r2(best.to),
+    title: `${m.category} has risen ${m.months} months running`,
+    short: `${m.category}, ${money(m.from)} to ${money(m.to)} over ${m.months} months`,
+    body: `${m.category} went from ${money(m.from)} to ${money(m.to)} over the last ${m.months} months.`,
+    score: r2(55 + m.months * 4),
+    amount: m.to,
     period: mk,
-    txnIds: inMonth(addMonths(mk, -1), best.category).map((t) => t.id),
-    followUps: [`How much did I spend on ${best.category.toLowerCase()} last month?`, 'Why was July so expensive?'],
+    txnIds: inMonth(addMonths(mk, -1), m.category).map((t) => t.id),
+    followUps: [`How much did I spend on ${m.category.toLowerCase()} last month?`, 'Why was July so expensive?'],
   };
 }
 

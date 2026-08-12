@@ -12,7 +12,7 @@ import type {
 } from '../types';
 import { CARD_LAST4, CUSTOMER, TODAY } from './customer';
 import { INCOME, SPEND } from './ledger';
-import { collectInsights } from './insights';
+import { collectInsights, measureConcentration, measureStreak, measureTiming, THRESHOLDS } from './insights';
 import { matchCards } from './cardmatch';
 import { buildSavingsPlan } from './savings';
 import { buildHealthScore, buildMetrics, buildPersonality } from './metrics';
@@ -644,6 +644,75 @@ export function subscriptionsQuery(i: Interpretation, _c?: Customer, session?: S
   return res;
 }
 
+/**
+ * A pattern, asked for directly. The threshold in insights.ts decides whether
+ * we volunteer it unprompted; here the customer asked, so they get the
+ * measurement either way — including "your spending is not concentrated".
+ */
+export function patterns(i: Interpretation): ResultObject {
+  const res = baseResult(i);
+  const kind = i.entities.patternKind ?? 'concentration';
+  const thisMonth = monthKey(TODAY);
+
+  if (kind === 'concentration') {
+    const m = measureConcentration(thisMonth);
+    if (m) {
+      res.pattern = {
+        kind,
+        monthKey: thisMonth,
+        monthLabel: monthLabel(thisMonth),
+        notable: m.sharePct >= THRESHOLDS.concentrationSharePct,
+        sharePct: m.sharePct,
+        merchants: m.merchants,
+      };
+      res.total = m.topTotal;
+      res.ranking = m.merchants.map((x) => ({
+        label: x.merchant, value: x.amount, sharePct: x.sharePct, count: x.count, merchantKey: x.merchantKey,
+      }));
+    }
+    return res;
+  }
+
+  if (kind === 'timing') {
+    // Payday timing needs a month that actually contains a salary credit —
+    // this early in August there is not one yet, so read the last complete month.
+    for (const mk of [thisMonth, ...baselineMonths(thisMonth, 3).reverse()]) {
+      const m = measureTiming(mk);
+      if (!m) continue;
+      res.pattern = {
+        kind,
+        monthKey: mk,
+        monthLabel: monthLabel(mk),
+        notable: m.sharePct >= THRESHOLDS.timingSharePct,
+        sharePct: m.sharePct,
+        windowDays: m.windowDays,
+        nearTotal: m.nearTotal,
+      };
+      res.total = m.nearTotal;
+      break;
+    }
+    return res;
+  }
+
+  const m = measureStreak(thisMonth);
+  if (m) {
+    res.pattern = {
+      kind: 'streak',
+      monthKey: thisMonth,
+      monthLabel: monthLabel(thisMonth),
+      notable: true,
+      category: m.category,
+      series: m.series.map((p, idx) => ({ ...p, focus: idx === m.series.length - 1 })),
+      from: m.from,
+      to: m.to,
+      growthPct: m.growthPct,
+    };
+    res.total = m.to;
+    res.series = res.pattern.series;
+  }
+  return res;
+}
+
 export function healthScore(i: Interpretation, customer: Customer = CUSTOMER): ResultObject {
   const res = baseResult(i);
   const plan = buildSavingsPlan(customer);
@@ -724,7 +793,7 @@ export const QUERY_FNS = {
   listTransactions, cardAdvice, saveMoney, growSavings, greeting, complaint, outOfScope, clarify, unknown,
   // "Find duplicate charges", "Anything unusual?" and "Scan my transactions"
   // all land on spendingAlerts, which is the existing anomaly query.
-  briefing, spendingAlerts: anomaly, subscriptions: subscriptionsQuery,
+  briefing, spendingAlerts: anomaly, subscriptions: subscriptionsQuery, patterns,
   healthScore, personality,
 } as const;
 

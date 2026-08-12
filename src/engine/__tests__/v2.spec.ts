@@ -4,7 +4,7 @@ import { INITIAL_SESSION, respond } from '../index';
 import { makeCustomer } from '../customer';
 import { detectRecurring, overlappingServices } from '../recurrence';
 import { buildMetrics } from '../metrics';
-import { collectInsights } from '../insights';
+import { collectInsights, measureConcentration } from '../insights';
 
 const cust = () => makeCustomer();
 const CARDS = new Set([
@@ -342,5 +342,53 @@ describe('a finding has to say something the customer did not know', () => {
     expect(cheapest).toBe(19.99);
     // 19.99 x 12 — dropping one keeps that, not the combined 41.98
     expect(Math.round(cheapest * 12 * 100) / 100).toBe(239.88);
+  });
+});
+
+describe('spending patterns can be asked for, not only volunteered', () => {
+  it('answers concentration even when it is below the alert threshold', () => {
+    const { blocks, trace } = respond('Is my spending concentrated?', INITIAL_SESSION, cust());
+    expect(trace.intent).toBe('patterns');
+    expect(trace.entities.patternKind).toBe('concentration');
+    const p = trace.result.pattern!;
+    // 34.2% is under the 40% bar, so it is not volunteered — but it is a fact
+    expect(p.notable).toBe(false);
+    expect(p.merchants).toHaveLength(3);
+    expect(JSON.stringify(blocks)).toContain('well spread');
+  });
+
+  it('reads payday timing from the last month that actually had a salary', () => {
+    const { trace } = respond('When do I spend most?', INITIAL_SESSION, cust());
+    const p = trace.result.pattern!;
+    // August has no salary credit yet on the 9th, so July is the honest answer
+    expect(p.monthKey).toBe('2026-07');
+    expect(p.sharePct).toBeGreaterThan(0);
+    expect(p.notable).toBe(false);
+  });
+
+  it('names what is creeping up, with the months behind it', () => {
+    const { blocks, trace } = respond("What's creeping up?", INITIAL_SESSION, cust());
+    const p = trace.result.pattern!;
+    expect(p.kind).toBe('streak');
+    expect(p.series).toHaveLength(3);
+    expect(p.to).toBeGreaterThan(p.from!);
+    expect(blocks.some((b) => b.type === 'chart')).toBe(true);
+  });
+
+  it('reuses the existing rules — the trigger is the measure plus a threshold', () => {
+    for (const mk of ['2026-08', '2026-07', '2026-06', '2026-05']) {
+      const measured = measureConcentration(mk);
+      const fired = collectInsights(mk).some((x) => x.kind === 'concentration');
+      // the rule fires exactly when the measurement clears 40% — never otherwise
+      expect(fired).toBe(Boolean(measured && measured.sharePct >= 40));
+    }
+  });
+
+  it('keeps each pattern within one text and one card', () => {
+    for (const q of ['Is my spending concentrated?', 'When do I spend most?', "What's creeping up?"]) {
+      const { blocks } = respond(q, INITIAL_SESSION, cust());
+      expect(blocks.filter((b) => b.type === 'text' && b.tone !== 'muted').length).toBe(1);
+      expect(blocks.filter((b) => CARDS.has(b.type)).length).toBe(1);
+    }
   });
 });

@@ -56,6 +56,14 @@ function candidates(i: Interpretation, res: ResultObject, lang: Language): strin
       push(t(lang, 'chip_interesting'));
       break;
 
+    case 'patterns':
+      // Offer the two patterns they did not just ask about.
+      push(i.entities.patternKind === 'concentration' ? null : t(lang, 'chip_concentration'));
+      push(i.entities.patternKind === 'timing' ? null : t(lang, 'chip_timing'));
+      push(i.entities.patternKind === 'streak' ? null : t(lang, 'chip_streak'));
+      push(t(lang, 'chip_where'));
+      break;
+
     case 'subscriptions':
       push(t(lang, 'chip_save'));
       push(t(lang, 'chip_alerts'));
@@ -137,6 +145,8 @@ function candidates(i: Interpretation, res: ResultObject, lang: Language): strin
 
     case 'discover':
       for (const f of res.insights?.flatMap((x) => x.followUps) ?? []) push(f);
+      push(t(lang, 'chip_concentration'));
+      push(t(lang, 'chip_streak'));
       push(t(lang, 'chip_save'));
       break;
 

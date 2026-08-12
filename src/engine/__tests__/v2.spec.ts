@@ -359,9 +359,18 @@ describe('the subscriptions answer is a list, not a montage', () => {
     if (!list || list.type !== 'subscriptionList') throw new Error('no list');
     const names = list.rows.map((r) => r.title);
     expect(new Set(names).size).toBe(names.length);
-    // three rows, the rest behind "Show all"
-    expect(list.rows).toHaveLength(3);
-    expect(list.moreLabel).toBe('Show all 7');
+  });
+
+  it('lists as many subscriptions as the sentence claims', () => {
+    const { blocks, trace } = respond('Analyse my subscriptions', INITIAL_SESSION, cust());
+    const list = blocks.find((b) => b.type === 'subscriptionList');
+    if (!list || list.type !== 'subscriptionList') throw new Error('no list');
+    const lead = blocks.find((b) => b.type === 'text');
+    if (!lead || lead.type !== 'text') throw new Error('no lead');
+
+    const claimed = trace.result.subscriptionsView!.count;
+    expect(lead.text).toContain(`${claimed} subscriptions`);
+    expect(list.rows).toHaveLength(claimed);
   });
 
   it('carries no call to action the bank cannot honour', () => {
@@ -373,8 +382,6 @@ describe('the subscriptions answer is a list, not a montage', () => {
     for (const dead of ['See the payments', 'Pause', 'Cancel', 'Tell me if it rises again']) {
       expect(rows).not.toContain(dead);
     }
-    // the only interactive thing left is "Show all"
-    expect(list.moreLabel).toBeTruthy();
     // and the note explains the limit rather than offering to act on it
     expect(list.note).toContain('with the provider');
   });

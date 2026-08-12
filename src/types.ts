@@ -766,8 +766,8 @@ export interface AlertListBlock {
 
 export interface SubscriptionListBlock {
   type: 'subscriptionList';
+  /** every subscription — the count in the sentence must match what is listed */
   rows: Row[];
-  moreLabel?: string;
   /** what the bank can and cannot actually do about a subscription */
   note?: string;
 }

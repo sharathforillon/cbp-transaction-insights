@@ -840,7 +840,10 @@ export function narrate(
 
       push({
         type: 'subscriptionList',
-        rows: v.all.slice(0, 3).map((x) => ({
+        // All of them. The sentence says seven, so seven is what the list
+        // shows — a collapsed list that contradicts its own headline is worse
+        // than a slightly longer one.
+        rows: v.all.map((x) => ({
           id: x.merchantKey,
           merchantKey: x.merchantKey,
           title: x.merchant,
@@ -852,7 +855,6 @@ export function narrate(
             : undefined,
           value: money(x.amount, lang),
         })),
-        moreLabel: v.all.length > 3 ? t(lang, 'show_all', { count: num(v.count) }) : undefined,
         note: t(lang, 'subs_note'),
       });
       break;

@@ -999,26 +999,9 @@ function AlertListView({ block }: { block: AlertListBlock }) {
 /* ----------------------------- subscriptions ----------------------------- */
 
 function SubscriptionListView({ block }: { block: SubscriptionListBlock }) {
-  const [showAll, setShowAll] = useState(false);
-  const rows = showAll ? block.rows : block.rows.slice(0, 3);
-
   return (
     <ListCard>
-      {rows.map((r) => <li key={r.id}><ListRow row={r} /></li>)}
-
-      {!showAll && block.moreLabel && (
-        <li>
-          <button
-            type="button"
-            onClick={() => setShowAll(true)}
-            className="w-full px-3.5 py-2.5 text-start text-[13px] text-brand transition-colors hover:bg-appbg"
-            style={{ fontWeight: 700 }}
-          >
-            {block.moreLabel}
-          </button>
-        </li>
-      )}
-
+      {block.rows.map((r) => <li key={r.id}><ListRow row={r} /></li>)}
       {block.note && (
         <li className="px-3.5 py-2.5">
           <p className="text-[11px] leading-snug text-muted">{block.note}</p>

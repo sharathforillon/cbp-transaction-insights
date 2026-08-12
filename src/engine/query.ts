@@ -608,11 +608,15 @@ export function subscriptionsQuery(i: Interpretation, _c?: Customer, session?: S
   for (const o of overlaps) {
     const id = `subs-overlap-${o.service}`;
     if (seen.has(id) && !i.entities.namedFinding) { filtered.push(id); continue; }
+    // The finding is not that they bill monthly — everything here does. It is
+    // that one of the two is redundant, and what dropping it keeps.
+    const cheapest = Math.min(...o.items.map((x) => x.amount));
     findings.push({
       id,
       kind: 'overlap',
       service: o.service,
       monthlyAmount: o.monthlyCost,
+      savingAnnual: r2(cheapest * 12),
       items: o.items.map((x) => ({ merchant: x.merchant, merchantKey: x.merchantKey, amount: x.amount })),
     });
   }

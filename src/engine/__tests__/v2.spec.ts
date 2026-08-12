@@ -322,3 +322,25 @@ describe('anything naming a merchant carries its mark', () => {
     expect(subs.findings.every((f) => f.items.every((i) => Boolean(i.merchantKey)))).toBe(true);
   });
 });
+
+describe('a finding has to say something the customer did not know', () => {
+  it('the overlap states what dropping one is worth, not that it bills monthly', () => {
+    const subs = respond('Analyse my subscriptions', INITIAL_SESSION, cust()).blocks
+      .find((b) => b.type === 'subscriptionList');
+    if (!subs || subs.type !== 'subscriptionList') throw new Error('no subs');
+    const overlap = subs.findings[0];
+
+    // "they bill you every month" is true of every subscription and so is worthless
+    expect(overlap.detail).not.toMatch(/bill you every month/i);
+    // it must carry the saving, and the annual figure is the one that lands
+    expect(overlap.detail).toContain('AED 239.88');
+  });
+
+  it('prices the saving at the cheaper of the pair, not the pair', () => {
+    const overlap = overlappingServices()[0];
+    const cheapest = Math.min(...overlap.items.map((i) => i.amount));
+    expect(cheapest).toBe(19.99);
+    // 19.99 x 12 — dropping one keeps that, not the combined 41.98
+    expect(Math.round(cheapest * 12 * 100) / 100).toBe(239.88);
+  });
+});

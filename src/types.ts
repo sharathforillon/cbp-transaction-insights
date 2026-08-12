@@ -450,6 +450,8 @@ export interface SubscriptionsView {
     /** "music", for an overlap */
     service?: string;
     monthlyAmount: number;
+    /** what dropping the cheaper of the pair would keep, a year */
+    savingAnnual?: number;
     previousAmount?: number;
     increasePct?: number;
     items: { merchant: string; merchantKey: string; amount: number }[];

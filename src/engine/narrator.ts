@@ -837,7 +837,7 @@ export function narrate(
             ? t(lang, 'subs_overlap_title', { service: f.service ?? '' })
             : t(lang, 'subs_rise_title', { merchant: f.items[0]?.merchant ?? '' }),
           detail: f.kind === 'overlap'
-            ? t(lang, 'subs_overlap_detail', { merchants: f.items.map((x) => x.merchant).join(' and ') })
+            ? t(lang, 'subs_overlap_detail', { saving: money(f.savingAnnual ?? 0, lang) })
             : t(lang, 'subs_rise_since', { delta: pct(f.increasePct ?? 0) }),
           value: money(f.monthlyAmount, lang),
           wasValue: f.previousAmount !== undefined ? money(f.previousAmount, lang) : undefined,

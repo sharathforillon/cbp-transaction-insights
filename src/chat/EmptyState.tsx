@@ -3,6 +3,7 @@ import { LotusGradientMark } from '../shell/Brand';
 import { CUSTOMER, makeCustomer } from '../engine/customer';
 import { openingBrief } from '../engine/narrator';
 import { money } from '../engine/format';
+import { RichText } from './Blocks';
 import { useStore } from '../state/context';
 
 const STARTERS = [
@@ -19,8 +20,8 @@ const brief = openingBrief(makeCustomer(), 'en');
 
 /**
  * Seven days of spend, small enough to sit inside a line of text. The tallest
- * day is picked out in navy, which is what "3.7x a usual week" actually looks
- * like — no axis, no legend, no second colour.
+ * day carries the brand gradient, which is what "3.7x a usual week" actually
+ * looks like — no axis, no legend, one accent.
  */
 function WeekSpark({ days }: { days: { label: string; value: number }[] }) {
   const peak = days.reduce((a, d) => (d.value > a ? d.value : a), 0);
@@ -34,8 +35,14 @@ function WeekSpark({ days }: { days: { label: string; value: number }[] }) {
           <span
             key={d.label}
             title={`${d.label}: ${money(d.value)}`}
-            className={['w-[4px] rounded-[2px]', tallest ? 'bg-navy' : 'bg-[#D3D9E2]'].join(' ')}
-            style={{ height: `${Math.max(14, (d.value / peak) * 100)}%` }}
+            className="w-[4px] rounded-[2px]"
+            style={{
+              height: `${Math.max(14, (d.value / peak) * 100)}%`,
+              // One accent: the week in warm tint, the day that made it in brand orange.
+              background: tallest
+                ? 'linear-gradient(180deg, var(--orange-grad-from) 0%, var(--orange-grad-to) 100%)'
+                : '#F1DACB',
+            }}
           />
         );
       })}
@@ -75,18 +82,27 @@ export function EmptyState() {
       <button
         type="button"
         onClick={() => send('Morning briefing')}
-        className="mt-4 flex w-full items-center gap-3 rounded-xl border border-line bg-appbg px-3.5 py-3 text-start transition-colors hover:bg-white"
+        className="relative mt-4 flex w-full items-center gap-3 overflow-hidden rounded-xl border py-3 pe-3.5 ps-4 text-start transition-shadow hover:shadow-card"
+        style={{
+          borderColor: '#F3DFD1',
+          background: 'linear-gradient(105deg, #FFF6EF 0%, #FFFCFA 62%)',
+        }}
       >
+        {/* The brand mark as a hairline, not a block of colour. */}
+        <span
+          className="absolute inset-y-0 start-0 w-[3px]"
+          style={{ background: 'linear-gradient(180deg, var(--orange-grad-from) 0%, var(--orange-grad-to) 100%)' }}
+        />
         <span className="min-w-0 flex-1">
-          <span className="block text-[13px] leading-snug text-ink" style={{ fontWeight: 600 }}>
-            {brief.headline}
+          <span className="block text-[13px] leading-snug text-ink" style={{ fontWeight: 500 }}>
+            <RichText text={brief.headline} />
           </span>
           {brief.detail && (
             <span className="mt-1 block text-[12px] leading-snug text-muted">{brief.detail}</span>
           )}
         </span>
         <WeekSpark days={brief.spark} />
-        <ChevronRight size={16} strokeWidth={2} className="shrink-0 text-muted rtl:rotate-180" />
+        <ChevronRight size={16} strokeWidth={2.25} className="shrink-0 text-brand rtl:rotate-180" />
       </button>
 
       <p className="mt-7 text-[12px] uppercase tracking-[0.1em] text-muted" style={{ fontWeight: 700 }}>

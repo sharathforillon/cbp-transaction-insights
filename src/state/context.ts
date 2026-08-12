@@ -94,7 +94,7 @@ export const STORAGE_KEY = 'mashreq-insights-session-v3';
  * saved turns unrenderable. Bump this whenever a block type changes and the
  * stale thread is dropped instead of crashing the sheet.
  */
-export const BLOCK_SCHEMA = 3;
+export const BLOCK_SCHEMA = 4;
 
 /** Beyond this much inactivity the thread is stale and the app starts fresh. */
 export const SESSION_TTL_MS = 30 * 60 * 1000;

@@ -589,6 +589,7 @@ export function briefing(i: Interpretation, customer: Customer = CUSTOMER, sessi
       ? { merchant: biggest.merchant, merchantKey: biggest.merchantKey, amount: biggest.amount, date: biggest.date }
       : undefined,
     worthALook: kept[0],
+    weekSeries: m.weekSeries,
   };
   res.insights = kept[0] ? [kept[0]] : [];
   res.total = res.briefing.spent;

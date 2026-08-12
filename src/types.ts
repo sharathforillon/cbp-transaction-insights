@@ -463,6 +463,8 @@ export interface Briefing {
   /** the single largest charge in the window — a fact, not a forecast */
   biggest?: { merchant: string; merchantKey: string; amount: number; date: string };
   worthALook?: Insight;
+  /** seven daily totals ending today — computed here, drawn by the card */
+  weekSeries: { label: string; value: number }[];
 }
 
 export interface SubscriptionsView {
@@ -754,8 +756,12 @@ export interface Row {
 
 export interface BriefingCardBlock {
   type: 'briefingCard';
-  /** exactly three, never more */
-  rows: { label: string; value: string; sub?: string }[];
+  /** the one number the customer came for, read in a glance */
+  headline: { label: string; amount: string; pace: string; paceTone: 'good' | 'warn' | 'neutral' };
+  /** seven days of spend, drawn not listed */
+  spark: { label: string; value: number }[];
+  /** exactly two supporting facts, never more */
+  rows: Row[];
 }
 
 export interface AlertListBlock {

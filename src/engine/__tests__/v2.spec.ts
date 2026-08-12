@@ -65,10 +65,14 @@ describe('design law 1: one answer, one idea', () => {
     expect(types.filter((x) => x === 'chips').length).toBeLessThanOrEqual(1);
   });
 
-  it('the briefing card carries exactly three rows, never more', () => {
+  it('the briefing card carries a headline and exactly two rows, never more', () => {
     const { blocks } = respond('Morning briefing', INITIAL_SESSION, cust());
     const card = blocks.find((b) => b.type === 'briefingCard');
-    expect(card && card.type === 'briefingCard' && card.rows).toHaveLength(3);
+    if (!card || card.type !== 'briefingCard') throw new Error('no briefing card');
+    expect(card.rows).toHaveLength(2);
+    expect(card.headline.amount).toMatch(/AED/);
+    // Seven days, drawn once — the week is shown, not listed.
+    expect(card.spark).toHaveLength(7);
   });
 
 
@@ -256,8 +260,8 @@ describe('every insight can say itself in one specific line', () => {
 
     const card = blocks.find((b) => b.type === 'briefingCard');
     if (!card || card.type !== 'briefingCard') throw new Error('no briefing card');
-    const row = card.rows[2];
-    expect(row.sub).toBe(look!.short);
+    const row = card.rows[1];
+    expect(row.title).toBe(look!.short);
     expect(row.value).toMatch(/AED/);
   });
 

@@ -775,26 +775,35 @@ export function narrate(
         ? t(lang, 'pace_multiple', { multiple: `${num(b.paceMultiple)}x` })
         : t(lang, b.paceDirection === 'level' ? 'pace_level' : b.paceDirection === 'ahead' ? 'pace_ahead' : 'pace_behind',
           { delta: pct(b.pacePct) });
-      push(text(t(lang, b.cadence === 'week' ? 'lead_briefing_week' : 'lead_briefing_day', {
-        amount: money(b.spent, lang),
-        period: b.periodLabel,
-        pace,
-      })));
+      // The card carries the number, so the sentence does not repeat it.
+      push(text(t(lang, b.cadence === 'week' ? 'lead_briefing_week' : 'lead_briefing_day', { name: CUSTOMER.firstName })));
       push({
         type: 'briefingCard',
+        headline: {
+          label: t(lang, 'brief_row_spent'),
+          amount: money(b.spent, lang),
+          pace,
+          paceTone: b.paceMultiple !== undefined || b.paceDirection === 'ahead'
+            ? 'warn'
+            : b.paceDirection === 'behind' ? 'good' : 'neutral',
+        },
+        spark: b.weekSeries.map((d) => ({ label: formatDay(d.label, lang), value: d.value })),
         rows: [
-          { label: t(lang, 'brief_row_spent'), value: money(b.spent, lang) },
           {
-            label: t(lang, 'brief_row_biggest'),
-            value: b.biggest ? money(b.biggest.amount, lang) : '—',
-            sub: b.biggest ? `${b.biggest.merchant} · ${formatDay(b.biggest.date, lang)}` : undefined,
+            id: 'biggest',
+            merchantKey: b.biggest?.merchantKey,
+            title: b.biggest ? b.biggest.merchant : t(lang, 'brief_none'),
+            sub: b.biggest ? `${t(lang, 'brief_row_biggest')} · ${formatDay(b.biggest.date, lang)}` : undefined,
+            value: b.biggest ? money(b.biggest.amount, lang) : undefined,
           },
           {
-            label: t(lang, 'brief_row_look'),
+            id: 'look',
+            icon: b.worthALook?.kind,
             // The specific line, with its number — a title alone tells the
             // customer nothing they can act on.
-            value: b.worthALook?.amount !== undefined ? money(b.worthALook.amount, lang) : '',
-            sub: b.worthALook ? b.worthALook.short : t(lang, 'brief_none'),
+            title: b.worthALook ? b.worthALook.short : t(lang, 'brief_none'),
+            sub: t(lang, 'brief_row_look'),
+            value: b.worthALook?.amount !== undefined ? money(b.worthALook.amount, lang) : undefined,
           },
         ],
       });

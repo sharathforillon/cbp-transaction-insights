@@ -2,8 +2,7 @@ import { ChevronRight, History } from 'lucide-react';
 import { LotusGradientMark } from '../shell/Brand';
 import { CUSTOMER, makeCustomer } from '../engine/customer';
 import { openingBrief } from '../engine/narrator';
-import { money } from '../engine/format';
-import { RichText } from './Blocks';
+import { RichText, WeekSpark } from './Blocks';
 import { useStore } from '../state/context';
 
 const STARTERS = [
@@ -17,38 +16,6 @@ const STARTERS = [
 
 /** Computed once at module load — the ledger is fixed, so this never changes. */
 const brief = openingBrief(makeCustomer(), 'en');
-
-/**
- * Seven days of spend, small enough to sit inside a line of text. The tallest
- * day carries the brand gradient, which is what "3.7x a usual week" actually
- * looks like — no axis, no legend, one accent.
- */
-function WeekSpark({ days }: { days: { label: string; value: number }[] }) {
-  const peak = days.reduce((a, d) => (d.value > a ? d.value : a), 0);
-  if (peak <= 0) return null;
-
-  return (
-    <span className="flex h-7 shrink-0 items-end gap-[3px]" aria-hidden="true">
-      {days.map((d) => {
-        const tallest = d.value === peak;
-        return (
-          <span
-            key={d.label}
-            title={`${d.label}: ${money(d.value)}`}
-            className="w-[4px] rounded-[2px]"
-            style={{
-              height: `${Math.max(14, (d.value / peak) * 100)}%`,
-              // One accent: the week in warm tint, the day that made it in brand orange.
-              background: tallest
-                ? 'linear-gradient(180deg, var(--orange-grad-from) 0%, var(--orange-grad-to) 100%)'
-                : '#F1DACB',
-            }}
-          />
-        );
-      })}
-    </span>
-  );
-}
 
 export function EmptyState() {
   const { send, hasHistory } = useStore();

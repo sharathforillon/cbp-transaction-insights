@@ -10,6 +10,7 @@ import type {
   MerchantBlock, MoveListBlock, OfferBlock, PersonalityCardBlock, RankingBlock, Row,
   SavingsPlanBlock, ScoreCardBlock, StatBlock, SubscriptionListBlock, TextBlock, TxnListBlock,
 } from '../types';
+import { money } from '../engine/format';
 import { MerchantAvatar } from './MerchantAvatar';
 import { useStore } from '../state/context';
 
@@ -922,23 +923,94 @@ function ListCard({ children }: { children: ReactNode }) {
 
 /* -------------------------------- briefing -------------------------------- */
 
-function BriefingCardView({ block }: { block: BriefingCardBlock }) {
+/**
+ * Seven days of spend, small enough to sit inside a card or a line of text.
+ * The tallest day carries the brand gradient — no axis, no legend, one accent.
+ * Shared with the opening strip so the week always looks the same shape.
+ */
+export function WeekSpark({
+  days, height = 28, bar = 4,
+}: { days: { label: string; value: number }[]; height?: number; bar?: number }) {
+  const peak = days.reduce((a, d) => (d.value > a ? d.value : a), 0);
+  if (peak <= 0) return null;
+
   return (
-    <ListCard>
-      {block.rows.map((r) => (
-        <li key={r.label} className="flex min-h-[44px] items-center justify-between gap-3 px-3.5 py-2.5">
-          <span className="min-w-0">
-            <span className="block text-[11px] uppercase tracking-[0.09em] text-muted" style={{ fontWeight: 700 }}>
-              {r.label}
-            </span>
-            {r.sub && <span className="mt-0.5 block truncate text-[13px] text-ink">{r.sub}</span>}
+    <span className="flex shrink-0 items-end gap-[3px]" style={{ height }} aria-hidden="true">
+      {days.map((d) => {
+        const tallest = d.value === peak;
+        return (
+          <span
+            key={d.label}
+            title={`${d.label}: ${money(d.value)}`}
+            className="rounded-[2px]"
+            style={{
+              width: bar,
+              height: `${Math.max(14, (d.value / peak) * 100)}%`,
+              background: tallest
+                ? 'linear-gradient(180deg, var(--orange-grad-from) 0%, var(--orange-grad-to) 100%)'
+                : '#F1DACB',
+            }}
+          />
+        );
+      })}
+    </span>
+  );
+}
+
+const PACE_TONE: Record<string, string> = {
+  warn: 'bg-[#FDEEE4] text-[#B0521F]',
+  good: 'bg-[#E8F4EC] text-[#1F7A46]',
+  neutral: 'bg-appbg text-ink-soft',
+};
+
+/**
+ * One glance, three depths: the week's total, what it looks like day by day,
+ * then the two facts behind it. Nothing here repeats the sentence above.
+ */
+function BriefingCardView({ block }: { block: BriefingCardBlock }) {
+  const h = block.headline;
+
+  return (
+    <div className="overflow-hidden rounded-card border border-line bg-card shadow-card">
+      <div
+        className="flex items-end justify-between gap-4 px-3.5 pb-3.5 pt-3"
+        style={{ background: 'linear-gradient(105deg, #FFF6EF 0%, #FFFDFB 70%)' }}
+      >
+        <span className="min-w-0">
+          <span className="block text-[11px] uppercase tracking-[0.09em] text-muted" style={{ fontWeight: 700 }}>
+            {h.label}
           </span>
-          {r.value && (
-            <span className="shrink-0 whitespace-nowrap text-[15px] text-navy" style={{ fontWeight: 800 }}>{r.value}</span>
-          )}
-        </li>
-      ))}
-    </ListCard>
+          <span className="mt-1 block text-[24px] leading-none tracking-[-0.02em] text-navy" style={{ fontWeight: 800 }}>
+            {h.amount}
+          </span>
+          <span
+            className={['mt-2 inline-block rounded-full px-2 py-[3px] text-[11px]', PACE_TONE[h.paceTone] ?? PACE_TONE.neutral].join(' ')}
+            style={{ fontWeight: 600 }}
+          >
+            {h.pace}
+          </span>
+        </span>
+        <WeekSpark days={block.spark} height={44} bar={6} />
+      </div>
+
+      <ul className="divide-y divide-[var(--border)] border-t border-line">
+        {block.rows.map((r) => (
+          <li key={r.id}>
+            <ListRow
+              row={r}
+              icon={r.merchantKey ? undefined : (
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-tint">
+                  {(() => {
+                    const Icon = INSIGHT_ICON[(r.icon ?? 'anomaly') as InsightKind] ?? Sparkles;
+                    return <Icon size={16} strokeWidth={1.75} className="text-[var(--brand-orange)]" />;
+                  })()}
+                </span>
+              )}
+            />
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 
